@@ -8,6 +8,7 @@ import { StatusChip } from "../components/Bits";
 import { ArtifactEditor } from "../components/Wizards";
 import { Btn, Field, Modal } from "../components/ui";
 import { formatEffectivity, useProjectConfig } from "../ConfigContext";
+import { childrenOf } from "../tree";
 import type { Artifact, BomItem } from "../types";
 
 type Selection =
@@ -99,7 +100,7 @@ export function ArtifactsPage() {
           {sel?.kind === "bom" ? (
             <BomInspector row={sel.item} onRemove={() => delBom.mutate(sel.item.id)} />
           ) : shown ? (
-            <ArtifactInspector artifact={shown} all={list} onEdit={setEdit} />
+            <ArtifactInspector artifact={shown} onEdit={setEdit} />
           ) : (
             <p className="muted small">Select a structure node or BOM line.</p>
           )}
@@ -123,9 +124,7 @@ function StructureTree({
   onSelect: (a: Artifact) => void;
   selectedId?: string;
 }) {
-  const rows = items.filter((i) => i.parent_id === parent);
-  const roots = parent === null ? items.filter((i) => !items.some((p) => p.id === i.parent_id)) : rows;
-  const list = parent === null ? roots : rows;
+  const list = childrenOf(items, parent);
   if (!list.length && parent === null) {
     return <div className="muted small">Nothing in this configuration yet.</div>;
   }
@@ -149,25 +148,21 @@ function StructureTree({
   );
 }
 
-function ArtifactInspector({
-  artifact,
-  all,
-  onEdit,
-}: {
-  artifact: Artifact;
-  all: Artifact[];
-  onEdit: (a: Artifact) => void;
-}) {
-  const sch = artifact.kind === "kicad_sch" ? artifact : all.find((a) => a.kind === "kicad_sch");
-  const pcb = artifact.kind === "kicad_pcb" ? artifact : all.find((a) => a.kind === "kicad_pcb");
-  const cad = artifact.kind === "cad" ? artifact : all.find((a) => a.kind === "cad");
-  const spec = artifact.kind === "specification" ? artifact : null;
-  const show3d = artifact.kind === "model_3d" || artifact.kind === "cad";
+function ArtifactInspector({ artifact, onEdit }: { artifact: Artifact; onEdit: (a: Artifact) => void }) {
+  const extra = artifact.extra as {
+    format?: string;
+    mass_g?: number;
+    diameter_mm?: number;
+    layers?: string[];
+    size_mm?: number[];
+    drc_errors?: number;
+  };
+  const kind = artifact.kind;
   return (
     <div className="stack">
       <div className="topbar" style={{ marginBottom: 0 }}>
         <div>
-          <div className="eyebrow">{artifact.kind.replaceAll("_", " ")}</div>
+          <div className="eyebrow">{kind.replaceAll("_", " ")}</div>
           <h2 className="serif" style={{ margin: "6px 0" }}>
             {artifact.title}
           </h2>
@@ -177,11 +172,11 @@ function ArtifactInspector({
           Edit
         </Btn>
       </div>
-      {show3d && <VacuumScene />}
-      {spec && (
+      {(kind === "model_3d" || kind === "cad") && <VacuumScene />}
+      {kind === "specification" && (
         <table>
           <tbody>
-            {Object.entries((spec.extra as Record<string, string | number>) || {}).map(([k, v]) => (
+            {Object.entries(artifact.extra).map(([k, v]) => (
               <tr key={k}>
                 <td className="mono">{k}</td>
                 <td>{String(v)}</td>
@@ -190,26 +185,25 @@ function ArtifactInspector({
           </tbody>
         </table>
       )}
-      {cad && artifact.kind === "cad" && (
+      {kind === "cad" && (
         <p className="small">
-          CAD {cad.identifier}: {(cad.extra as { format?: string }).format} · mass {(cad.extra as { mass_g?: number }).mass_g} g · ⌀{" "}
-          {(cad.extra as { diameter_mm?: number }).diameter_mm} mm
+          CAD {artifact.identifier}: {extra.format} · mass {extra.mass_g} g · ⌀ {extra.diameter_mm} mm
         </p>
       )}
-      {artifact.kind === "kicad_sch" && sch && <SchematicView artifact={sch} />}
-      {artifact.kind === "kicad_pcb" && pcb && (
+      {kind === "kicad_sch" && <SchematicView artifact={artifact} />}
+      {kind === "kicad_pcb" && (
         <div className="schematic" style={{ minHeight: 220 }}>
-          <div>LAYERS {(pcb.extra as { layers?: string[] })?.layers?.join(" · ")}</div>
-          <div>BOARD {(pcb.extra as { size_mm?: number[] })?.size_mm?.join(" × ")} mm</div>
-          <div>DRC errors {(pcb.extra as { drc_errors?: number })?.drc_errors ?? "–"}</div>
+          <div>LAYERS {extra.layers?.join(" · ")}</div>
+          <div>BOARD {extra.size_mm?.join(" × ")} mm</div>
+          <div>DRC errors {extra.drc_errors ?? "–"}</div>
         </div>
       )}
-      {artifact.kind === "hw_component" || artifact.kind === "sw_component" ? (
+      {(kind === "hw_component" || kind === "sw_component") && (
         <p className="small">
           <StatusChip status={artifact.status} /> {artifact.owner || "unassigned"} · {artifact.progress}% ·{" "}
           {formatEffectivity(artifact.effectivity)}
         </p>
-      ) : null}
+      )}
     </div>
   );
 }

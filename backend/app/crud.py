@@ -18,7 +18,7 @@ from app.models import (
     TraceLink,
     Viewpoint,
 )
-from app.schemas import ArtifactOut, TraceLinkOut
+from app.schemas import TraceLinkOut
 
 E = TypeVar("E")
 
@@ -169,6 +169,3 @@ def diagram_extra(lanes: list[str], nodes: list[dict] | None = None, edges: list
         lane_objs.append({"id": slug_lane(title, i), "title": title, "subtitle": ""})
     return {"lanes": lane_objs, "nodes": nodes or [], "edges": edges or [], "notes": []}
 
-
-def out_art(row: Artifact) -> ArtifactOut:
-    return ArtifactOut.model_validate(row)

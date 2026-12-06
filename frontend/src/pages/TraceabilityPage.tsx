@@ -4,9 +4,10 @@ import { useParams } from "react-router-dom";
 import { api } from "../api";
 import { LinkWizard } from "../components/Wizards";
 import { FacetBar, QueryState } from "../components/QueryState";
-import { Btn } from "../components/ui";
+import { Btn, Field, LINK_TYPES } from "../components/ui";
 import { MultiSearchableSelect, SearchableSelect } from "../components/SearchableSelect";
 import { useProjectConfig } from "../ConfigContext";
+import type { Artifact } from "../types";
 
 const PAGE = 40;
 
@@ -161,7 +162,7 @@ function BulkLinkModal({
   onDone,
 }: {
   projectId: string;
-  artifacts: { id: string; identifier: string; title: string; kind: string; viewpoint: string; owner: string; status: string; domain: string; project_id: string; parent_id: string | null; description: string; v_node_key: string; progress: number; extra: Record<string, unknown> }[];
+  artifacts: Artifact[];
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -195,22 +196,19 @@ function BulkLinkModal({
           </button>
         </div>
         <div className="modal-body form-grid">
-          <label className="field">
-            <span>Sources</span>
-            <MultiSearchableSelect options={artifacts as never} value={sources} onChange={setSources} />
-          </label>
-          <label className="field">
-            <span>Link type</span>
+          <Field label="Sources" group>
+            <MultiSearchableSelect options={artifacts} value={sources} onChange={setSources} />
+          </Field>
+          <Field label="Link type">
             <select value={linkType} onChange={(e) => setLinkType(e.target.value)}>
-              {["refines", "allocates", "implements", "verifies", "validates", "derives", "traces", "satisfies"].map((t) => (
+              {LINK_TYPES.map((t) => (
                 <option key={t}>{t}</option>
               ))}
             </select>
-          </label>
-          <label className="field">
-            <span>Target</span>
-            <SearchableSelect options={artifacts as never} value={target} onChange={setTarget} allowEmpty={false} emptyLabel="— choose —" />
-          </label>
+          </Field>
+          <Field label="Target" group>
+            <SearchableSelect options={artifacts} value={target} onChange={setTarget} allowEmpty={false} emptyLabel="— choose —" />
+          </Field>
           {mut.error && <p className="error">{(mut.error as Error).message}</p>}
         </div>
         <div className="modal-actions">

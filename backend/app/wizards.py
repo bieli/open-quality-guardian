@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.crud import (
     add_link,
     diagram_extra,
+    get_artifact,
     make_artifact,
     parse_enum,
     serialize_link,
@@ -34,6 +35,13 @@ KIND_VNODE = {
     "stakeholder_need": ("stakeholder_req", Viewpoint.R, Domain.SYSTEM),
     "requirement": ("system_req", Viewpoint.R, Domain.SYSTEM),
 }
+
+
+def _require_artifacts(db: Session, project_id: UUID, *ids: UUID | None) -> None:
+    """404 unless every given id is an artifact of this project (checked before anything is created)."""
+    for artifact_id in ids:
+        if artifact_id is not None:
+            get_artifact(db, project_id, artifact_id)
 
 
 def _project(db: Session, project_id: UUID) -> Project:
@@ -103,6 +111,7 @@ def wizard_project(payload: ProjectWizardIn, db: Session = Depends(get_db)):
 @router.post("/projects/{project_id}/wizards/requirement", response_model=ArtifactWizardOut)
 def wizard_requirement(project_id: UUID, payload: RequirementWizardIn, db: Session = Depends(get_db)):
     _project(db, project_id)
+    _require_artifacts(db, project_id, payload.refines_from_id)
     kind = parse_enum(ArtifactKind, payload.kind, "kind")
     domain = parse_enum(Domain, payload.domain, "domain")
     status = parse_enum(LifecycleStatus, payload.status, "status")
@@ -139,6 +148,7 @@ def wizard_requirement(project_id: UUID, payload: RequirementWizardIn, db: Sessi
 @router.post("/projects/{project_id}/wizards/function", response_model=ArtifactWizardOut)
 def wizard_function(project_id: UUID, payload: FunctionWizardIn, db: Session = Depends(get_db)):
     _project(db, project_id)
+    _require_artifacts(db, project_id, *payload.allocate_from_ids)
     extra = diagram_extra(payload.lanes) if payload.with_diagram else {}
     art = make_artifact(
         db,
@@ -166,6 +176,7 @@ def wizard_function(project_id: UUID, payload: FunctionWizardIn, db: Session = D
 @router.post("/projects/{project_id}/wizards/logical", response_model=ArtifactWizardOut)
 def wizard_logical(project_id: UUID, payload: LogicalWizardIn, db: Session = Depends(get_db)):
     _project(db, project_id)
+    _require_artifacts(db, project_id, *payload.allocate_from_ids)
     art = make_artifact(
         db,
         project_id,
@@ -191,6 +202,7 @@ def wizard_logical(project_id: UUID, payload: LogicalWizardIn, db: Session = Dep
 @router.post("/projects/{project_id}/wizards/physical", response_model=ArtifactWizardOut)
 def wizard_physical(project_id: UUID, payload: PhysicalWizardIn, db: Session = Depends(get_db)):
     _project(db, project_id)
+    _require_artifacts(db, project_id, *payload.implement_from_ids)
     kind = parse_enum(ArtifactKind, payload.kind, "kind")
     domain = parse_enum(Domain, payload.domain, "domain")
     v_node = payload.v_node_key
@@ -221,6 +233,7 @@ def wizard_physical(project_id: UUID, payload: PhysicalWizardIn, db: Session = D
 @router.post("/projects/{project_id}/wizards/verification", response_model=ArtifactWizardOut)
 def wizard_verification(project_id: UUID, payload: VerificationWizardIn, db: Session = Depends(get_db)):
     _project(db, project_id)
+    _require_artifacts(db, project_id, payload.verifies_id, payload.validates_id)
     kind = parse_enum(ArtifactKind, payload.kind, "kind")
     verdict = parse_enum(LifecycleStatus, payload.verdict, "verdict")
     progress = payload.progress

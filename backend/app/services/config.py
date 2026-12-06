@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Iterable, Optional
+from typing import Any, Iterable
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -24,13 +24,17 @@ def matches_effectivity(expr: dict[str, Any] | None, selection: dict[str, Any] |
     return True
 
 
-def get_configuration(db: Session, project_id: UUID, config_id: UUID | None) -> ProductConfiguration | None:
-    if not config_id:
-        return None
+def require_configuration(db: Session, project_id: UUID, config_id: UUID) -> ProductConfiguration:
+    """The named configuration of this project, or 404."""
     row = db.get(ProductConfiguration, config_id)
     if not row or row.project_id != project_id:
         raise HTTPException(404, "Configuration not found")
     return row
+
+
+def get_configuration(db: Session, project_id: UUID, config_id: UUID | None) -> ProductConfiguration | None:
+    """Like require_configuration, but no config id means the 150% view (None)."""
+    return require_configuration(db, project_id, config_id) if config_id else None
 
 
 def resolve_artifacts(
@@ -69,18 +73,3 @@ def matched_artifact_ids(artifacts: Iterable[Artifact], selection: dict[str, Any
         return {a.id for a in items}
     return {a.id for a in items if matches_effectivity(a.effectivity, selection)}
 
-
-def load_selection(db: Session, project_id: UUID, config_id: UUID | None) -> dict[str, Any] | None:
-    cfg = get_configuration(db, project_id, config_id)
-    if not cfg:
-        return None
-    return dict(cfg.selection or {})
-
-
-def summarize_effectivity(expr: dict[str, Any] | None) -> str:
-    if not expr:
-        return "common"
-    parts = []
-    for key, values in expr.items():
-        parts.append(f"{key}={'|'.join(str(v) for v in values)}")
-    return ", ".join(parts)

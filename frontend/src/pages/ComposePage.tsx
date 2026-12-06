@@ -18,9 +18,8 @@ const CARDS = [
 ] as const;
 
 export function ComposePage() {
-  const { id } = useParams();
+  const id = useParams().id!; // always set under /projects/:id
   const [open, setOpen] = useState<string | null>(null);
-  if (!id) return null;
   return (
     <div className="stack">
       <div className="topbar">

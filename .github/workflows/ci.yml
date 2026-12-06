@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Branch coverage target is 80% for backend and frontend separately.
+# The totals below are ratchets: raise them as tests land, never lower them.
+# New and changed lines must be >= 80% covered on every pull request (diff-cover).
+env:
+  BACKEND_BRANCH_MIN: "98"
+  DIFF_COVER_MIN: "80"
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # diff-cover needs the base branch
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - run: pip install -r requirements-dev.txt
+
+      - name: Tests (in-memory SQLite)
+        run: pytest --cov --cov-report=term-missing:skip-covered --cov-report=xml --cov-report=json
+
+      - name: Branch coverage gate
+        run: python scripts/branch_coverage.py coverage.json --fail-under "$BACKEND_BRANCH_MIN"
+
+      - name: Diff coverage of this pull request
+        if: github.event_name == 'pull_request'
+        run: diff-cover coverage.xml --compare-branch="origin/${{ github.base_ref }}" --fail-under="$DIFF_COVER_MIN"
+
+  # Same suite against the production database engine (SQLite hides some PostgreSQL behaviour).
+  backend-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine # same as docker-compose.yml
+        env:
+          POSTGRES_USER: oqg
+          POSTGRES_PASSWORD: oqg
+          POSTGRES_DB: oqg_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U oqg -d oqg_test"
+          --health-interval 3s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://oqg:oqg@localhost:5432/oqg_test
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - run: pip install -r requirements-dev.txt
+
+      - name: Tests (PostgreSQL 16)
+        run: pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Tests + branch coverage gate (threshold in vite.config.ts)
+        run: npm run test:coverage
+
+      - name: Build
+        run: npm run build
+
+      - name: Diff coverage of this pull request
+        if: github.event_name == 'pull_request'
+        run: pipx run diff-cover==12.0.0 coverage/lcov.info --compare-branch="origin/${{ github.base_ref }}" --fail-under="$DIFF_COVER_MIN"

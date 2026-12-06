@@ -20,6 +20,12 @@ export const STEP_CATALOG: { kind: StepKind; label: string; hint: string }[] = [
   { kind: "end", label: "End", hint: "Stop or hand-off" },
 ];
 
+/** Arrows join two different steps; lanes are containers, never endpoints. */
+export function isValidConnection(c: { source?: string | null; target?: string | null }) {
+  const { source, target } = c;
+  return !!source && !!target && source !== target && !source.startsWith("lane-") && !target.startsWith("lane-");
+}
+
 function laneId(id: string) {
   return id.startsWith("lane-") ? id : `lane-${id}`;
 }
@@ -106,7 +112,9 @@ export function flowToDiagram(
       to: e.target,
       label: typeof e.label === "string" ? e.label : undefined,
     }));
-  return { lanes: lanes.length ? lanes : diagram.lanes, nodes: steps, edges: savedEdges };
+  // Save the lanes as drawn. With none left, steps go to "main", the default lane diagramToFlow recreates —
+  // falling back to the old lanes would resurrect deleted ones and point steps at a lane that isn't saved.
+  return { lanes, nodes: steps, edges: savedEdges };
 }
 
 export function arrangeByLane(nodes: Node[]): Node[] {

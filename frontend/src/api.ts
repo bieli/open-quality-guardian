@@ -5,6 +5,9 @@ import type {
   ConfigDictionary,
   ConfigRule,
   Diagram,
+  DiagramAnalysis,
+  DiagramGenerateResult,
+  DiagramVerifyMode,
   Finding,
   ImpactPreview,
   LinkRow,
@@ -35,12 +38,8 @@ async function http<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json();
 }
 
-function json(method: string, body?: unknown): RequestInit {
-  return {
-    method,
-    headers: { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  };
+function json(method: string, body: unknown): RequestInit {
+  return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }
 
 function qs(params: Record<string, string | undefined | null>) {
@@ -96,6 +95,18 @@ export const api = {
   createDiagram: (id: string, body: unknown) => http<Diagram>(`/api/projects/${id}/diagrams`, json("POST", body)),
   updateDiagram: (id: string, did: string, body: unknown) =>
     http<Diagram>(`/api/projects/${id}/diagrams/${did}`, json("PUT", body)),
+  analyzeDiagram: (id: string, did: string, selected_step_ids: string[]) =>
+    http<DiagramAnalysis>(`/api/projects/${id}/diagrams/${did}/analyze`, json("POST", { selected_step_ids })),
+  generateDiagramVerifications: (
+    id: string,
+    did: string,
+    body: {
+      mode: DiagramVerifyMode;
+      selected_step_ids?: string[];
+      include_boundaries?: boolean;
+      replace_drafts?: boolean;
+    },
+  ) => http<DiagramGenerateResult>(`/api/projects/${id}/diagrams/${did}/generate-verifications`, json("POST", body)),
   bom: (id: string, configId?: string | null) => http<BomItem[]>(`/api/projects/${id}/bom${qs({ config_id: configId })}`),
   createBom: (id: string, body: unknown) => http<BomItem>(`/api/projects/${id}/bom`, json("POST", body)),
   updateBom: (id: string, bid: string, body: unknown) => http<BomItem>(`/api/projects/${id}/bom/${bid}`, json("PATCH", body)),

@@ -36,6 +36,17 @@ def _pct(part: int, whole: int) -> float:
     return round((part / whole) * 100, 1) if whole else 0.0
 
 
+def _proves(req: Artifact, link: TraceLink, by_id: dict[UUID, Artifact]) -> bool:
+    """A verifies/validates link to a test, or to anything already verified, counts as evidence.
+
+    Both ends are in `by_id`: links are filtered to the artifacts in scope before this is called.
+    """
+    if link.link_type not in {LinkType.VERIFIES, LinkType.VALIDATES}:
+        return False
+    other = by_id[link.source_id if link.target_id == req.id else link.target_id]
+    return other.kind in TEST_KINDS or other.status in VERIFICATION_STATUSES
+
+
 def compute_quality(
     db: Session,
     project_id: UUID,
@@ -72,16 +83,7 @@ def compute_quality(
     verified_reqs = []
     for req in reqs:
         related = incoming[req.id] + outgoing[req.id]
-        if any(
-            (link.link_type in {LinkType.VERIFIES, LinkType.VALIDATES})
-            and by_id.get(link.source_id if link.target_id == req.id else link.target_id)
-            and (
-                by_id[link.source_id if link.target_id == req.id else link.target_id].kind in TEST_KINDS
-                or by_id[link.source_id if link.target_id == req.id else link.target_id].status
-                in VERIFICATION_STATUSES
-            )
-            for link in related
-        ) or req.status in VERIFICATION_STATUSES:
+        if req.status in VERIFICATION_STATUSES or any(_proves(req, link, by_id) for link in related):
             verified_reqs.append(req)
 
     tests_passed = [t for t in tests if t.status == LifecycleStatus.VERIFIED]
@@ -114,13 +116,13 @@ def compute_quality(
     open_gaps = sum(1 for f in findings if f.severity in {FindingSeverity.GAP, FindingSeverity.CRITICAL})
     critical = sum(1 for f in findings if f.severity == FindingSeverity.CRITICAL)
     test_pass_rate = _pct(len(tests_passed), len(tests))
+    # Weights sum to 1 and every component is 0..100, so the score is too.
     score = round(
         (coverage * 0.35)
         + (avg_progress * 0.25)
         + (test_pass_rate * 0.25)
         + (max(0, 100 - open_gaps * 4) * 0.15)
     )
-    score = max(0, min(100, score))
 
     return {
         "score": score,
@@ -173,7 +175,7 @@ def v_model_enriched(
         gaps = sum(finding_by_artifact[a.id] for a in group)
         verified = sum(1 for a in group if a.status == LifecycleStatus.VERIFIED)
         progress = round(sum(a.progress for a in group) / len(group), 1) if group else 0
-        coverage = _pct(verified, len(group)) if group else 0
+        coverage = _pct(verified, len(group))
         if any(a.status == LifecycleStatus.FAILED for a in group) or gaps >= 3:
             status = "failed"
         elif coverage >= 80 and progress >= 80:
@@ -262,23 +264,22 @@ def collect_findings(
     persist: bool,
     selection: dict[str, Any] | None = None,
 ) -> list[QualityFinding]:
-    keep = {a.id for a in artifacts}
     missing = missing_links(db, project_id, selection)
     rows: list[QualityFinding] = []
 
     def emit(**kwargs: Any) -> None:
         # Ephemeral (config-scoped) findings still need id/status for API serialization.
-        if "id" not in kwargs:
-            kwargs["id"] = uuid4()
+        kwargs.setdefault("id", uuid4())
         kwargs.setdefault("status", "open")
         finding = QualityFinding(**kwargs)
         rows.append(finding)
         if persist:
             db.add(finding)
 
+    by_id = {str(a.id): a for a in artifacts}
     for row in missing:
-        art = next((a for a in artifacts if str(a.id) == row["id"]), None)
-        if not art:
+        art = by_id.get(row["id"])
+        if not art:  # in the selection, but not among the artifacts being checked
             continue
         emit(
             project_id=project_id,
@@ -309,12 +310,12 @@ def collect_findings(
                 detail=art.description or "A verification activity returned a fail verdict.",
             )
 
-    sch_parts = set()
+    sch_parts: dict[str, None] = {}  # ordered set: findings list parts in schematic order, the same on every run
     bom_refs = set()
     for art in artifacts:
         if art.kind == ArtifactKind.KICAD_SCH:
             for comp in (art.extra or {}).get("components", []):
-                sch_parts.add(comp.get("value") or comp.get("reference"))
+                sch_parts.setdefault(comp.get("value") or comp.get("reference"))
     bom_items = resolve_bom(db.query(BomItem).filter(BomItem.project_id == project_id).all(), selection)
     for item in bom_items:
         bom_refs.add(item.part_number)
@@ -323,20 +324,39 @@ def collect_findings(
     if sch_parts and bom_refs:
         unmatched = [p for p in sch_parts if p and p not in bom_refs]
         if unmatched:
-            sch = next((a for a in artifacts if a.kind == ArtifactKind.KICAD_SCH), None)
-            if sch:
-                emit(
-                    project_id=project_id,
-                    artifact_id=sch.id,
-                    rule="bom.schematic",
-                    severity=FindingSeverity.WARNING,
-                    title="Schematic components not found on the BOM",
-                    detail="Unmatched: " + ", ".join(unmatched[:8]),
-                )
+            sch = next(a for a in artifacts if a.kind == ArtifactKind.KICAD_SCH)  # exists: sch_parts came from one
+            emit(
+                project_id=project_id,
+                artifact_id=sch.id,
+                rule="bom.schematic",
+                severity=FindingSeverity.WARNING,
+                title="Schematic components not found on the BOM",
+                detail="Unmatched: " + ", ".join(unmatched[:8]),
+            )
 
-    if persist:
-        db.flush()
-    _ = keep
+    from app.services.diagram_verify import diagram_coverage_gaps
+
+    for art in artifacts:
+        if art.kind != ArtifactKind.FUNCTION:
+            continue
+        extra = art.extra or {}
+        if not (extra.get("lanes") or extra.get("nodes")):
+            continue
+        for gap in diagram_coverage_gaps(db, project_id, art):
+            try:
+                sev = FindingSeverity(gap.get("severity"))
+            except ValueError:  # missing or unknown
+
+                sev = FindingSeverity.GAP
+            emit(
+                project_id=project_id,
+                artifact_id=gap.get("artifact_id") or art.id,
+                rule=gap["rule"],
+                severity=sev,
+                title=gap["title"],
+                detail=gap.get("detail") or "",
+            )
+
     return rows
 
 
