@@ -14,6 +14,7 @@ import {
   type Connection,
   type Node,
   type OnConnect,
+  type OnSelectionChangeParams,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { CircleDot, Diamond, GitMerge, Play, Square, Columns3, LayoutGrid } from "lucide-react";
@@ -28,6 +29,7 @@ import {
   diagramToFlow,
   findLaneAt,
   flowToDiagram,
+  isValidConnection,
   type StepKind,
 } from "./convert";
 import { defaultLabel, workflowNodeTypes } from "./nodes";
@@ -86,10 +88,13 @@ function StudioInner({
   diagram,
   onSave,
   saving,
+  onDirtyChange,
 }: {
   diagram: Diagram;
   onSave: (next: Pick<Diagram, "lanes" | "nodes" | "edges">) => Promise<unknown> | void;
   saving?: boolean;
+  /** Notified whenever the canvas gains or loses unsaved changes. */
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { screenToFlowPosition, getNodes } = useReactFlow();
   const seed = useMemo(() => diagramToFlow(diagram), [diagram.id]);
@@ -113,6 +118,12 @@ function StudioInner({
     }, 700);
     return () => window.clearTimeout(t);
   }, [diagram.id, setNodes, setEdges]);
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   const onConnect: OnConnect = useCallback(
     (params: Connection) => {
@@ -163,14 +174,23 @@ function StudioInner({
         extent: parent ? "parent" : undefined,
         data: { label: defaultLabel(kind), kind },
         draggable: true,
+        selected: true, // select it in React Flow too, so the highlight and the inspector agree
       };
-      setNodes((nds) => nds.concat(node));
+      setNodes((nds) => nds.map((n) => (n.selected ? { ...n, selected: false } : n)).concat(node));
+      setEdges((eds) => eds.map((e) => (e.selected ? { ...e, selected: false } : e)));
       setSelectedId(id);
       setSelectedEdge(null);
       setDirty(true);
     },
-    [getNodes, selectedId, setNodes],
+    [getNodes, selectedId, setNodes, setEdges],
   );
+
+  // Must be stable: React Flow re-emits the current selection whenever this callback changes identity,
+  // which (as an inline arrow) wiped the selection of a step just placed from the palette.
+  const onSelectionChange = useCallback(({ nodes: ns, edges: es }: OnSelectionChangeParams) => {
+    setSelectedId(ns[0]?.id ?? null);
+    setSelectedEdge(es[0]?.id ?? null);
+  }, []);
 
   const onDrop = useCallback(
     (event: DragEvent) => {
@@ -203,28 +223,25 @@ function StudioInner({
   const selectedNode = nodes.find((n) => n.id === selectedId);
   const selectedEd = edges.find((e) => e.id === selectedEdge);
 
-  const updateSelectedLabel = (label: string) => {
-    if (selectedNode) {
-      setNodes((nds) => nds.map((n) => (n.id === selectedNode.id ? { ...n, data: { ...n.data, label } } : n)));
-      setDirty(true);
-    }
+  const renameNode = (node: Node, label: string) => {
+    setNodes((nds) => nds.map((n) => (n.id === node.id ? { ...n, data: { ...n.data, label } } : n)));
+    setDirty(true);
   };
 
-  const deleteSelected = () => {
-    if (selectedEdge) {
-      setEdges((eds) => eds.filter((e) => e.id !== selectedEdge));
-      setSelectedEdge(null);
-      setDirty(true);
-      return;
-    }
-    if (!selectedNode) return;
-    if (selectedNode.type === "lane") {
-      setNodes((nds) => nds.filter((n) => n.id !== selectedNode.id && n.parentId !== selectedNode.id));
+  const deleteNode = (node: Node) => {
+    if (node.type === "lane") {
+      setNodes((nds) => nds.filter((n) => n.id !== node.id && n.parentId !== node.id));
     } else {
-      setNodes((nds) => nds.filter((n) => n.id !== selectedNode.id));
-      setEdges((eds) => eds.filter((e) => e.source !== selectedNode.id && e.target !== selectedNode.id));
+      setNodes((nds) => nds.filter((n) => n.id !== node.id));
+      setEdges((eds) => eds.filter((e) => e.source !== node.id && e.target !== node.id));
     }
     setSelectedId(null);
+    setDirty(true);
+  };
+
+  const deleteEdge = (edgeId: string) => {
+    setEdges((eds) => eds.filter((e) => e.id !== edgeId));
+    setSelectedEdge(null);
     setDirty(true);
   };
 
@@ -251,17 +268,8 @@ function StudioInner({
           nodeTypes={workflowNodeTypes}
           onDrop={onDrop}
           onDragOver={onDragOver}
-          onSelectionChange={({ nodes: ns, edges: es }) => {
-            setSelectedId(ns[0]?.id ?? null);
-            setSelectedEdge(es[0]?.id ?? null);
-          }}
-          isValidConnection={(c) =>
-            !!c.source &&
-            !!c.target &&
-            c.source !== c.target &&
-            !String(c.source).startsWith("lane-") &&
-            !String(c.target).startsWith("lane-")
-          }
+          onSelectionChange={onSelectionChange}
+          isValidConnection={isValidConnection}
           connectionLineType={ConnectionLineType.SmoothStep}
           defaultEdgeOptions={{
             type: "smoothstep",
@@ -320,13 +328,13 @@ function StudioInner({
             <Field label={selectedNode.type === "lane" ? "Lane name" : "Step name"}>
               <input
                 value={String((selectedNode.data as { label?: string }).label || "")}
-                onChange={(e) => updateSelectedLabel(e.target.value)}
+                onChange={(e) => renameNode(selectedNode, e.target.value)}
               />
             </Field>
             {selectedNode.type !== "lane" && (
-              <p className="small muted">Kind: {String((selectedNode.data as { kind?: string }).kind || selectedNode.type)}</p>
+              <p className="small muted">Kind: {selectedNode.type}</p>
             )}
-            <Btn kind="danger" onClick={deleteSelected}>
+            <Btn kind="danger" onClick={() => deleteNode(selectedNode)}>
               Delete
             </Btn>
           </div>
@@ -343,7 +351,7 @@ function StudioInner({
                 }}
               />
             </Field>
-            <Btn kind="danger" onClick={deleteSelected}>
+            <Btn kind="danger" onClick={() => deleteEdge(selectedEd.id)}>
               Remove connection
             </Btn>
           </div>
@@ -357,14 +365,17 @@ export function WorkflowStudio({
   diagram,
   onSave,
   saving,
+  onDirtyChange,
 }: {
   diagram: Diagram;
   onSave: (next: Pick<Diagram, "lanes" | "nodes" | "edges">) => Promise<unknown> | void;
   saving?: boolean;
+  /** Notified whenever the canvas gains or loses unsaved changes. */
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   return (
     <ReactFlowProvider>
-      <StudioInner diagram={diagram} onSave={onSave} saving={saving} />
+      <StudioInner diagram={diagram} onSave={onSave} saving={saving} onDirtyChange={onDirtyChange} />
     </ReactFlowProvider>
   );
 }

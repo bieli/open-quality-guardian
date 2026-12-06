@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode } from "react";
+import { type FormEvent, type ReactNode, useId } from "react";
 
 export function Btn({
   children,
@@ -20,13 +20,28 @@ export function Btn({
   );
 }
 
+/**
+ * A captioned form field. Use `group` for composite controls (searchable selects, chip lists):
+ * a <label> would forward clicks on its caption to the first button inside, e.g. removing a chip.
+ */
 export function Field({
   label,
+  group = false,
   children,
 }: {
   label: string;
+  group?: boolean;
   children: ReactNode;
 }) {
+  const id = useId();
+  if (group) {
+    return (
+      <div className="field" role="group" aria-labelledby={id}>
+        <span id={id}>{label}</span>
+        {children}
+      </div>
+    );
+  }
   return (
     <label className="field">
       <span>{label}</span>

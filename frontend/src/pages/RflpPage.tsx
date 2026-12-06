@@ -7,6 +7,7 @@ import type { Artifact } from "../types";
 import { ArtifactEditor, FunctionWizard, LogicalWizard, PhysicalWizard, RequirementWizard } from "../components/Wizards";
 import { Btn } from "../components/ui";
 import { formatEffectivity, useProjectConfig } from "../ConfigContext";
+import { childrenOf } from "../tree";
 
 const VIEWS = [
   ["R", "Requirements"],
@@ -24,7 +25,7 @@ function Tree({
   parent: string | null;
   onEdit: (a: Artifact) => void;
 }) {
-  const rows = items.filter((i) => i.parent_id === parent);
+  const rows = childrenOf(items, parent);
   if (!rows.length && parent === null) {
     return <div className="muted small">Nothing captured in this viewpoint yet.</div>;
   }
@@ -145,7 +146,7 @@ export function RflpPage() {
               </div>
               <div className="card">
                 <div className="eyebrow">Hardware architecture</div>
-                <Tree items={physicalHw.length ? physicalHw : group.filter((a) => a.kind === "hw_component")} parent={null} onEdit={setEdit} />
+                <Tree items={physicalHw} parent={null} onEdit={setEdit} />
               </div>
             </div>
           )}

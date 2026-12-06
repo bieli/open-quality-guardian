@@ -92,6 +92,46 @@ export type Diagram = {
   notes: { label: string; ref?: string }[];
 };
 
+export type DiagramVerifyMode = "graph" | "branches" | "conditions" | "steps";
+
+export type DiagramAnalysis = {
+  node_count: number;
+  edge_count: number;
+  decision_count: number;
+  action_count: number;
+  reachable: number;
+  issues: { severity: string; code: string; node_id: string; detail: string }[];
+  decisions: {
+    id: string;
+    label: string;
+    branches: { to: string; label: string }[];
+    conditions: string[];
+  }[];
+  steps: { id: string; label: string; kind: string; selected: boolean }[];
+};
+
+export type DiagramGenerateResult = {
+  mode: DiagramVerifyMode;
+  analysis: DiagramAnalysis;
+  obligations: {
+    obligation_kind: string;
+    obligation_key: string;
+    title: string;
+    detail: string;
+  }[];
+  created: Artifact[];
+  updated: Artifact[];
+  obsolete: string[];
+  skipped_verified: string[];
+  counts: {
+    obligations: number;
+    created: number;
+    updated: number;
+    obsolete: number;
+    skipped_verified: number;
+  };
+};
+
 export type BomItem = {
   id: string;
   part_number: string;

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import { api } from "../api";
 import { QualityRing, StatusChip } from "../components/Bits";
@@ -15,8 +15,8 @@ type GapAction = {
   label: string;
 };
 
-function classifyFinding(f: Finding): GapAction {
-  const title = (f.title || "").toLowerCase();
+export function classifyFinding(f: Finding): GapAction {
+  const title = f.title.toLowerCase();
   if (f.rule === "verification.failed" || title.includes("verification failed")) {
     return { finding: f, action: "fix-test", label: "Open failed test" };
   }
@@ -80,6 +80,7 @@ export function ReportPage() {
     a.click();
     URL.revokeObjectURL(url);
   };
+  const exportMd = useMutation({ mutationFn: downloadMd });
 
   return (
     <div className="stack">
@@ -94,7 +95,8 @@ export function ReportPage() {
           </p>
         </div>
         <div className="btn-row">
-          <Btn kind="ghost" onClick={() => downloadMd()} disabled={!r}>
+          {exportMd.error && <span className="error small">{(exportMd.error as Error).message}</span>}
+          <Btn kind="ghost" onClick={() => exportMd.mutate()} disabled={!r || exportMd.isPending}>
             Export Markdown
           </Btn>
           <QualityRing value={r?.quality.score || 0} />
@@ -154,7 +156,7 @@ export function ReportPage() {
             ) : (
               <table>
                 <tbody>
-                  {(r?.missing_links || []).map((m) => (
+                  {r!.missing_links.map((m) => (
                     <tr key={m.identifier}>
                       <td className="mono">{m.identifier}</td>
                       <td>{m.title}</td>

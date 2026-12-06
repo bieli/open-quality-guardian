@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class OrmModel(BaseModel):
@@ -278,6 +278,28 @@ class DiagramOut(BaseModel):
     notes: list[dict[str, Any]] = Field(default_factory=list)
 
 
+class DiagramAnalyzeIn(BaseModel):
+    selected_step_ids: list[str] = Field(default_factory=list)
+
+
+class DiagramGenerateIn(BaseModel):
+    mode: str = "branches"
+    selected_step_ids: list[str] = Field(default_factory=list)
+    include_boundaries: bool = True
+    replace_drafts: bool = True
+
+
+class DiagramGenerateOut(BaseModel):
+    mode: str
+    analysis: dict[str, Any]
+    obligations: list[dict[str, Any]]
+    created: list[ArtifactOut]
+    updated: list[ArtifactOut]
+    obsolete: list[str] = Field(default_factory=list)
+    skipped_verified: list[str] = Field(default_factory=list)
+    counts: dict[str, int]
+
+
 class ReportOut(BaseModel):
     project: ProjectOut
     generated_at: str
@@ -299,7 +321,18 @@ class VariantValueCreate(BaseModel):
     sort_order: int = 0
 
 
-class VariantValueUpdate(BaseModel):
+class _NoNulls(BaseModel):
+    """PATCH body for NOT NULL columns: a field may be omitted, but not set to null."""
+
+    @model_validator(mode="after")
+    def _reject_nulls(self):
+        nulls = sorted(f for f in self.model_fields_set if getattr(self, f) is None)
+        if nulls:
+            raise ValueError(f"{', '.join(nulls)} cannot be null")
+        return self
+
+
+class VariantValueUpdate(_NoNulls):
     key: Optional[str] = None
     name: Optional[str] = None
     sort_order: Optional[int] = None
@@ -312,8 +345,18 @@ class VariantCreate(BaseModel):
     sort_order: int = 0
     values: list[VariantValueCreate] = Field(default_factory=list)
 
+    @model_validator(mode="after")
+    def _unique_value_keys(self):
+        seen: set[str] = set()
+        for value in self.values:
+            key = value.key.strip()
+            if key in seen:
+                raise ValueError(f"duplicate value key '{key}'")
+            seen.add(key)
+        return self
 
-class VariantUpdate(BaseModel):
+
+class VariantUpdate(_NoNulls):
     key: Optional[str] = None
     name: Optional[str] = None
     description: Optional[str] = None
@@ -345,7 +388,7 @@ class ProductConfigurationCreate(BaseModel):
     selection: dict[str, Any] = Field(default_factory=dict)
 
 
-class ProductConfigurationUpdate(BaseModel):
+class ProductConfigurationUpdate(_NoNulls):
     key: Optional[str] = None
     name: Optional[str] = None
     description: Optional[str] = None

@@ -10,6 +10,12 @@ import type { Artifact } from "../types";
 import { formatEffectivity, useProjectConfig } from "../ConfigContext";
 
 const PAGE = 50;
+const STATUSES = ["draft", "in_progress", "verified", "failed", "blocked"];
+
+/** Progress implied by a verdict. */
+function progressFor(status: string) {
+  return status === "verified" ? 100 : status === "failed" ? 30 : 50;
+}
 
 export function TestsPage() {
   const { id } = useParams();
@@ -24,16 +30,12 @@ export function TestsPage() {
   const [selected, setSelected] = useState<string[]>([]);
   const verdict = useMutation({
     mutationFn: ({ aid, status }: { aid: string; status: string }) =>
-      api.updateArtifact(id!, aid, { status, progress: status === "verified" ? 100 : status === "failed" ? 30 : 50 }),
+      api.updateArtifact(id!, aid, { status, progress: progressFor(status) }),
     onSuccess: () => qc.invalidateQueries(),
   });
   const bulk = useMutation({
     mutationFn: (status: string) =>
-      api.bulkStatus(id!, {
-        artifact_ids: selected,
-        status,
-        progress: status === "verified" ? 100 : status === "failed" ? 30 : 50,
-      }),
+      api.bulkStatus(id!, { artifact_ids: selected, status, progress: progressFor(status) }),
     onSuccess: () => {
       setSelected([]);
       qc.invalidateQueries();
@@ -92,7 +94,7 @@ export function TestsPage() {
             }}
           >
             <option value="all">All</option>
-            {["draft", "in_progress", "verified", "failed", "blocked"].map((s) => (
+            {STATUSES.map((s) => (
               <option key={s}>{s}</option>
             ))}
           </select>
@@ -148,7 +150,7 @@ export function TestsPage() {
                       onChange={(e) => verdict.mutate({ aid: t.id, status: e.target.value })}
                       style={{ minWidth: 140 }}
                     >
-                      {["draft", "in_progress", "verified", "failed", "blocked"].map((s) => (
+                      {STATUSES.map((s) => (
                         <option key={s}>{s}</option>
                       ))}
                     </select>

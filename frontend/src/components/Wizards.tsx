@@ -152,10 +152,10 @@ export function RequirementWizard({ projectId, onClose, parentId, refinesFrom, v
         <Field label="Owner">
           <input value={form.owner} onChange={(e) => set("owner", e.target.value)} />
         </Field>
-        <Field label="Parent (optional)">
+        <Field label="Parent (optional)" group>
           <SearchableSelect options={features} value={form.parent_id} onChange={(v) => set("parent_id", v)} emptyLabel="— none —" />
         </Field>
-        <Field label="Refines / derives from">
+        <Field label="Refines / derives from" group>
           <SearchableSelect
             options={features}
             value={form.refines_from_id}
@@ -208,7 +208,7 @@ export function FunctionWizard({ projectId, onClose }: { projectId: string; onCl
         <Field label="Owner">
           <input value={form.owner} onChange={(e) => setForm({ ...form, owner: e.target.value })} />
         </Field>
-        <Field label="Allocate from requirements">
+        <Field label="Allocate from requirements" group>
           <MultiSearchableSelect
             options={reqs}
             value={form.allocate_from_ids}
@@ -262,7 +262,7 @@ export function LogicalWizard({ projectId, onClose }: { projectId: string; onClo
         <Field label="Owner">
           <input value={form.owner} onChange={(e) => setForm({ ...form, owner: e.target.value })} />
         </Field>
-        <Field label="Allocated from functions">
+        <Field label="Allocated from functions" group>
           <MultiSearchableSelect
             options={fns}
             value={form.allocate_from_ids}
@@ -336,7 +336,7 @@ export function PhysicalWizard({ projectId, onClose }: { projectId: string; onCl
             ))}
           </select>
         </Field>
-        <Field label="Implements logical blocks">
+        <Field label="Implements logical blocks" group>
           <MultiSearchableSelect
             options={logical}
             value={form.implement_from_ids}
@@ -414,7 +414,7 @@ export function VerificationWizard({
             ))}
           </select>
         </Field>
-        <Field label="Verifies (requirement / design)">
+        <Field label="Verifies (requirement / design)" group>
           <SearchableSelect
             options={targets}
             value={form.verifies_id}
@@ -423,7 +423,7 @@ export function VerificationWizard({
             allowEmpty
           />
         </Field>
-        <Field label="Validates (customer feature / need)">
+        <Field label="Validates (customer feature / need)" group>
           <SearchableSelect
             options={targets.filter((a) => a.kind === "customer_feature" || a.kind === "stakeholder_need")}
             value={form.validates_id}
@@ -464,7 +464,7 @@ export function ArtifactEditor({
 }) {
   const refresh = useRefresh();
   const arts = useQuery({ queryKey: ["arts", projectId, "150"], queryFn: () => api.artifacts(projectId) });
-  const { dictionary } = useProjectConfig();
+  const variants = useProjectConfig().dictionary?.variants || [];
   const [form, setForm] = useState({ ...artifact, parent_id: artifact.parent_id || "" });
   const [eff, setEff] = useState<Record<string, string[]>>(artifact.effectivity || {});
   const save = useMutation({
@@ -533,7 +533,7 @@ export function ArtifactEditor({
             ))}
           </select>
         </Field>
-        <Field label="Parent">
+        <Field label="Parent" group>
           <SearchableSelect
             options={(arts.data || []).filter((a) => a.id !== artifact.id)}
             value={form.parent_id || ""}
@@ -545,11 +545,11 @@ export function ArtifactEditor({
         <Field label="Description">
           <textarea rows={4} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
         </Field>
-        {(dictionary?.variants || []).length > 0 && (
+        {variants.length > 0 && (
           <div>
             <div className="eyebrow">Effectivity</div>
             <p className="small muted">Leave unchecked for common (always included).</p>
-            {(dictionary?.variants || []).map((v) => (
+            {variants.map((v) => (
               <div key={v.id} className="eff-checks" style={{ marginTop: 8 }}>
                 <strong className="small">{v.name}</strong>
                 {v.values.map((val) => {
@@ -600,7 +600,7 @@ export function LinkWizard({ projectId, onClose }: { projectId: string; onClose:
   return (
     <Modal title="Add traceability link" onClose={onClose} onSubmit={() => mut.mutate()} busy={mut.isPending} submitLabel="Link">
       <div className="form-grid">
-        <Field label="From">
+        <Field label="From" group>
           <SearchableSelect
             options={arts.data || []}
             value={form.source_id}
@@ -616,7 +616,7 @@ export function LinkWizard({ projectId, onClose }: { projectId: string; onClose:
             ))}
           </select>
         </Field>
-        <Field label="To">
+        <Field label="To" group>
           <SearchableSelect
             options={arts.data || []}
             value={form.target_id}

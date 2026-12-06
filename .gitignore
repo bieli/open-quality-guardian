@@ -16,3 +16,9 @@ dist/
 .idea/
 .vscode/
 .DS_Store
+
+# test & coverage output
+.coverage
+coverage.xml
+coverage.json
+coverage/

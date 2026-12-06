@@ -1,0 +1,10 @@
+[run]
+branch = True
+source = app
+omit =
+    # Process wiring only (CORS, router mount, startup seeding); exercised by running the stack.
+    app/main.py
+
+[report]
+show_missing = True
+skip_covered = False

@@ -7,6 +7,12 @@ import { QualityRing } from "../components/Bits";
 import { Btn, Field } from "../components/ui";
 import type { Artifact, BomItem, ConfigCompare, ConfigRule, ProductConfiguration, Variant } from "../types";
 
+/** The first failure among a card's mutations, e.g. a 409 for a duplicate key. */
+function MutationErrors({ of }: { of: { error: Error | null }[] }) {
+  const error = of.find((m) => m.error)?.error;
+  return error ? <p className="error small">{error.message}</p> : null;
+}
+
 export function ConfigurationsPage() {
   const { id } = useParams();
   const qc = useQueryClient();
@@ -103,22 +109,25 @@ function RulesCard({
   configs: ProductConfiguration[];
   onChange: () => void;
 }) {
-  const [form, setForm] = useState({
-    name: "",
-    rule_type: "exclude",
-    when_dim: variants[0]?.key || "sku",
-    when_val: variants[0]?.values[0]?.key || "",
-    then_dim: variants[1]?.key || variants[0]?.key || "nav",
-    then_val: variants[1]?.values[0]?.key || "",
-  });
+  const [form, setForm] = useState({ name: "", rule_type: "exclude", when_dim: "", when_val: "", then_dim: "", then_val: "" });
+  // Variants usually arrive after mount, and a dimension change leaves the old value behind: always resolve
+  // to what the selects actually display (a known dimension, and a value that belongs to it).
+  const dimOr = (dim: string, fallback: number) =>
+    variants.some((v) => v.key === dim) ? dim : (variants[fallback] || variants[0])?.key || "";
+  const valuesOf = (dim: string) => variants.find((v) => v.key === dim)?.values || [];
+  const valOr = (dim: string, val: string) => (valuesOf(dim).some((v) => v.key === val) ? val : valuesOf(dim)[0]?.key || "");
+  const whenDim = dimOr(form.when_dim, 0);
+  const whenVal = valOr(whenDim, form.when_val);
+  const thenDim = dimOr(form.then_dim, 1);
+  const thenVal = valOr(thenDim, form.then_val);
   const add = useMutation({
     mutationFn: () =>
       api.createConfigRule(projectId, {
         name: form.name,
         rule_type: form.rule_type,
-        when_expr: { [form.when_dim]: [form.when_val] },
-        then_expr: { [form.then_dim]: [form.then_val] },
-        description: `${form.rule_type} ${form.then_dim}=${form.then_val} when ${form.when_dim}=${form.when_val}`,
+        when_expr: { [whenDim]: [whenVal] },
+        then_expr: { [thenDim]: [thenVal] },
+        description: `${form.rule_type} ${thenDim}=${thenVal} when ${whenDim}=${whenVal}`,
       }),
     onSuccess: onChange,
   });
@@ -173,15 +182,15 @@ function RulesCard({
         </Field>
         <Field label="When dimension / value">
           <div className="btn-row">
-            <select value={form.when_dim} onChange={(e) => setForm({ ...form, when_dim: e.target.value })}>
+            <select value={whenDim} onChange={(e) => setForm({ ...form, when_dim: e.target.value })}>
               {variants.map((v) => (
                 <option key={v.id} value={v.key}>
                   {v.name}
                 </option>
               ))}
             </select>
-            <select value={form.when_val} onChange={(e) => setForm({ ...form, when_val: e.target.value })}>
-              {(variants.find((v) => v.key === form.when_dim)?.values || []).map((val) => (
+            <select value={whenVal} onChange={(e) => setForm({ ...form, when_val: e.target.value })}>
+              {valuesOf(whenDim).map((val) => (
                 <option key={val.id} value={val.key}>
                   {val.name}
                 </option>
@@ -191,15 +200,15 @@ function RulesCard({
         </Field>
         <Field label="Then dimension / value">
           <div className="btn-row">
-            <select value={form.then_dim} onChange={(e) => setForm({ ...form, then_dim: e.target.value })}>
+            <select value={thenDim} onChange={(e) => setForm({ ...form, then_dim: e.target.value })}>
               {variants.map((v) => (
                 <option key={v.id} value={v.key}>
                   {v.name}
                 </option>
               ))}
             </select>
-            <select value={form.then_val} onChange={(e) => setForm({ ...form, then_val: e.target.value })}>
-              {(variants.find((v) => v.key === form.then_dim)?.values || []).map((val) => (
+            <select value={thenVal} onChange={(e) => setForm({ ...form, then_val: e.target.value })}>
+              {valuesOf(thenDim).map((val) => (
                 <option key={val.id} value={val.key}>
                   {val.name}
                 </option>
@@ -211,6 +220,7 @@ function RulesCard({
           Add rule
         </Btn>
       </form>
+      <MutationErrors of={[add, remove]} />
       <div style={{ marginTop: 16 }}>
         <div className="eyebrow">Validate SKU</div>
         <select value={checkId} onChange={(e) => setCheckId(e.target.value)} style={{ marginTop: 8 }}>
@@ -367,6 +377,7 @@ function DictionaryCard({
           Add variant
         </Btn>
       </form>
+      <MutationErrors of={[add, addValue, remove]} />
     </div>
   );
 }
@@ -423,6 +434,7 @@ function NamedConfigsCard({
                     patch.mutate({ cid: c.id, selection: { ...c.selection, [v.key]: e.target.value } })
                   }
                 >
+                  {!c.selection[v.key] && <option value="">— not set —</option>}
                   {v.values.map((val) => (
                     <option key={val.id} value={val.key}>
                       {val.name}
@@ -471,6 +483,7 @@ function NamedConfigsCard({
           Add configuration
         </Btn>
       </form>
+      <MutationErrors of={[add, patch, remove]} />
     </div>
   );
 }
@@ -507,6 +520,7 @@ function EffectivityTable({
     <div className="card" style={{ overflow: "auto" }}>
       <div className="eyebrow">Effectivity on the thread</div>
       <p className="small muted">Empty means common — the object stays in every 100% resolve.</p>
+      <MutationErrors of={[saveArt, saveBom]} />
       <table>
         <thead>
           <tr>
@@ -631,7 +645,7 @@ function CompareView({ data }: { data: ConfigCompare }) {
   );
 }
 
-function DiffCard<T extends { name: string }>({
+function DiffCard<T>({
   title,
   left,
   right,

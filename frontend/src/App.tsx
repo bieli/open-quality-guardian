@@ -23,10 +23,9 @@ export default function App() {
 }
 
 export function ProjectShell() {
-  const { id } = useParams();
-  if (!id) return <Outlet />;
+  const { id } = useParams(); // always set: this is the element of the /projects/:id route
   return (
-    <ConfigProvider projectId={id}>
+    <ConfigProvider projectId={id!}>
       <ProjectShellInner />
     </ConfigProvider>
   );
@@ -80,7 +79,7 @@ function ProjectShellInner() {
             <div className="eyebrow">Configuration context</div>
             <strong>{mode === "150" ? "150% product definition" : activeConfig?.name || "Select a SKU"}</strong>
           </div>
-          {id && <GlobalSearch projectId={id} />}
+          <GlobalSearch projectId={id!} />
           <div className="btn-row">
             <div className="seg">
               <button type="button" className={mode === "150" ? "on" : ""} onClick={() => setMode("150")}>

@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import PlainTextResponse
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.crud import (
@@ -43,6 +44,9 @@ from app.schemas import (
     ConfigDictionaryOut,
     ConfigRuleCreate,
     ConfigRuleOut,
+    DiagramAnalyzeIn,
+    DiagramGenerateIn,
+    DiagramGenerateOut,
     DiagramOut,
     DiagramWrite,
     FindingOut,
@@ -68,10 +72,12 @@ from app.schemas import (
 from app.seed import _slugify, seed_v_model
 from app.services.config import (
     get_configuration,
+    require_configuration,
     matched_artifact_ids,
     resolve_artifacts,
     resolve_bom,
 )
+from app.services.diagram_verify import analyze_diagram, generate_tests_from_diagram
 from app.services.quality import compute_quality, findings_for_view, missing_links, rebuild_findings, v_model_enriched
 from app.wizards import router as wizard_router
 
@@ -410,6 +416,8 @@ def get_diagram(project_id: UUID, artifact_id: UUID, db: Session = Depends(get_d
 @router.post("/projects/{project_id}/diagrams", response_model=DiagramOut)
 def create_diagram(project_id: UUID, payload: DiagramWrite, db: Session = Depends(get_db)):
     _project(db, project_id)
+    for src in payload.allocate_from_ids:
+        get_artifact(db, project_id, src)  # 404 for unknown ids or artifacts of other projects
     extra = {
         "lanes": payload.lanes,
         "nodes": payload.nodes,
@@ -473,6 +481,61 @@ def update_diagram(project_id: UUID, artifact_id: UUID, payload: DiagramWrite, d
         nodes=extra.get("nodes", []),
         edges=extra.get("edges", []),
         notes=extra.get("notes", []),
+    )
+
+
+@router.post("/projects/{project_id}/diagrams/{artifact_id}/analyze")
+def analyze_diagram_endpoint(
+    project_id: UUID,
+    artifact_id: UUID,
+    payload: DiagramAnalyzeIn | None = None,
+    db: Session = Depends(get_db),
+):
+    row = get_artifact(db, project_id, artifact_id)
+    if row.kind != ArtifactKind.FUNCTION:
+        raise HTTPException(400, "Artifact is not a functional diagram")
+    selected = (payload.selected_step_ids if payload else []) or []
+    return analyze_diagram(row.extra or {}, selected)
+
+
+@router.post(
+    "/projects/{project_id}/diagrams/{artifact_id}/generate-verifications",
+    response_model=DiagramGenerateOut,
+)
+def generate_diagram_verifications(
+    project_id: UUID,
+    artifact_id: UUID,
+    payload: DiagramGenerateIn,
+    db: Session = Depends(get_db),
+):
+    row = get_artifact(db, project_id, artifact_id)
+    if row.kind != ArtifactKind.FUNCTION:
+        raise HTTPException(400, "Artifact is not a functional diagram")
+    try:
+        result = generate_tests_from_diagram(
+            db,
+            project_id,
+            row,
+            mode=payload.mode,
+            selected_step_ids=payload.selected_step_ids,
+            include_boundaries=payload.include_boundaries,
+            replace_drafts=payload.replace_drafts,
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    rebuild_findings(db, project_id)
+    db.commit()
+    for art in result["created"] + result["updated"]:
+        db.refresh(art)
+    return DiagramGenerateOut(
+        mode=result["mode"],
+        analysis=result["analysis"],
+        obligations=result["obligations"],
+        created=result["created"],
+        updated=result["updated"],
+        obsolete=result["obsolete"],
+        skipped_verified=result["skipped_verified"],
+        counts=result["counts"],
     )
 
 
@@ -595,6 +658,24 @@ def list_variants(project_id: UUID, db: Session = Depends(get_db)):
     return db.query(Variant).options(selectinload(Variant.values)).filter(Variant.project_id == project_id).order_by(Variant.sort_order, Variant.key).all()
 
 
+def _commit_unique(db: Session, what: str, key: str, scope: str) -> None:
+    """Commit a write guarded by a unique (scope, key) constraint.
+
+    The database decides (race-free); a clash is the client's 409, not a 500. Callers check existence and nulls
+    first, so an IntegrityError here can only be the key.
+    """
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, f"{what} key '{key}' already exists in this {scope}") from exc
+
+
+def _apply(row, payload) -> None:
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(row, key, value.strip() if isinstance(value, str) else value)
+
+
 @router.post("/projects/{project_id}/variants", response_model=VariantOut)
 def create_variant(project_id: UUID, payload: VariantCreate, db: Session = Depends(get_db)):
     _project(db, project_id)
@@ -605,18 +686,12 @@ def create_variant(project_id: UUID, payload: VariantCreate, db: Session = Depen
         description=payload.description,
         sort_order=payload.sort_order,
     )
+    row.values = [  # value keys are unique within the payload (schema)
+        VariantValue(key=value.key.strip(), name=value.name.strip(), sort_order=value.sort_order or i)
+        for i, value in enumerate(payload.values)
+    ]
     db.add(row)
-    db.flush()
-    for i, value in enumerate(payload.values):
-        db.add(
-            VariantValue(
-                variant_id=row.id,
-                key=value.key.strip(),
-                name=value.name.strip(),
-                sort_order=value.sort_order if value.sort_order else i,
-            )
-        )
-    db.commit()
+    _commit_unique(db, "Variant", row.key, "project")
     db.refresh(row)
     return row
 
@@ -624,9 +699,8 @@ def create_variant(project_id: UUID, payload: VariantCreate, db: Session = Depen
 @router.patch("/projects/{project_id}/variants/{variant_id}", response_model=VariantOut)
 def update_variant(project_id: UUID, variant_id: UUID, payload: VariantUpdate, db: Session = Depends(get_db)):
     row = _variant_or_404(db, project_id, variant_id)
-    for key, value in payload.model_dump(exclude_unset=True).items():
-        setattr(row, key, value.strip() if isinstance(value, str) else value)
-    db.commit()
+    _apply(row, payload)
+    _commit_unique(db, "Variant", row.key, "project")
     db.refresh(row)
     return row
 
@@ -651,7 +725,7 @@ def create_variant_value(
         sort_order=payload.sort_order,
     )
     db.add(row)
-    db.commit()
+    _commit_unique(db, "Value", row.key, "variant")
     db.refresh(row)
     return row
 
@@ -665,9 +739,8 @@ def update_variant_value(project_id: UUID, value_id: UUID, payload: VariantValue
     variant = db.get(Variant, row.variant_id)
     if not variant or variant.project_id != project_id:
         raise HTTPException(404, "Variant value not found")
-    for key, value in payload.model_dump(exclude_unset=True).items():
-        setattr(row, key, value.strip() if isinstance(value, str) else value)
-    db.commit()
+    _apply(row, payload)
+    _commit_unique(db, "Value", row.key, "variant")
     db.refresh(row)
     return row
 
@@ -708,7 +781,7 @@ def create_configuration(project_id: UUID, payload: ProductConfigurationCreate, 
         selection=payload.selection,
     )
     db.add(row)
-    db.commit()
+    _commit_unique(db, "Configuration", row.key, "project")
     db.refresh(row)
     return row
 
@@ -717,24 +790,16 @@ def create_configuration(project_id: UUID, payload: ProductConfigurationCreate, 
 def update_configuration(
     project_id: UUID, config_id: UUID, payload: ProductConfigurationUpdate, db: Session = Depends(get_db)
 ):
-    row = get_configuration(db, project_id, config_id)
-    if not row:
-        raise HTTPException(404, "Configuration not found")
-    for key, value in payload.model_dump(exclude_unset=True).items():
-        if isinstance(value, str):
-            setattr(row, key, value.strip())
-        else:
-            setattr(row, key, value)
-    db.commit()
+    row = require_configuration(db, project_id, config_id)
+    _apply(row, payload)
+    _commit_unique(db, "Configuration", row.key, "project")
     db.refresh(row)
     return row
 
 
 @router.delete("/projects/{project_id}/configurations/{config_id}", status_code=204)
 def delete_configuration(project_id: UUID, config_id: UUID, db: Session = Depends(get_db)):
-    row = get_configuration(db, project_id, config_id)
-    if not row:
-        raise HTTPException(404, "Configuration not found")
+    row = require_configuration(db, project_id, config_id)
     db.delete(row)
     db.commit()
     return None
@@ -1031,9 +1096,8 @@ def delete_config_rule(project_id: UUID, rule_id: UUID, db: Session = Depends(ge
 @router.get("/projects/{project_id}/config-validate")
 def validate_configuration(project_id: UUID, config_id: UUID, db: Session = Depends(get_db)):
     """Check named SKU against config rules (exclude/require)."""
-    selection, cfg = _ctx(db, project_id, config_id)
-    if not cfg or selection is None:
-        raise HTTPException(404, "Configuration not found")
+    cfg = require_configuration(db, project_id, config_id)
+    selection = dict(cfg.selection or {})
     rules = db.query(ConfigRule).filter(ConfigRule.project_id == project_id).all()
     violations = []
     for rule in rules:
