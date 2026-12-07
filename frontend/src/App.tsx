@@ -16,6 +16,7 @@ const links = [
   ["tests", "V&V tests"],
   ["configurations", "Configurations"],
   ["report", "Quality report"],
+  ["concepts", "Concepts & rules"],
 ];
 
 export default function App() {

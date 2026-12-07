@@ -7,6 +7,7 @@ import type { Artifact, VNode } from "../types";
 import { ArtifactEditor, RequirementWizard, VerificationWizard } from "../components/Wizards";
 import { Btn } from "../components/ui";
 import { useProjectConfig } from "../ConfigContext";
+import { StationExplainer, Term } from "../components/Explain";
 
 function NodeCard({ n, on, set }: { n?: VNode; on: string; set: (k: string) => void }) {
   if (!n) return null;
@@ -20,7 +21,7 @@ function NodeCard({ n, on, set }: { n?: VNode; on: string; set: (k: string) => v
       <div className="meta">
         <span>{n.progress}% progress</span>
         <span>{n.coverage}% verified</span>
-        <span>{n.gaps} gaps</span>
+        <span title="Findings of any severity on this station's artifacts">{n.gaps} findings</span>
       </div>
     </button>
   );
@@ -89,6 +90,7 @@ export function VModelPage() {
               <div className="eyebrow">{selected.domain} · {selected.key}</div>
               <h2 className="serif" style={{ margin: "8px 0" }}>{selected.name}</h2>
               <p className="muted small">{selected.description}</p>
+              <StationExplainer node={selected} />
             </div>
             <div className="btn-row">
               {verifySide ? (
@@ -114,10 +116,12 @@ export function VModelPage() {
                 <tr key={a.id} onClick={() => setEdit(a)} style={{ cursor: "pointer" }}>
                   <td className="mono">{a.identifier}</td>
                   <td>{a.title}</td>
-                  <td>{a.kind}</td>
+                  <td>
+                    <Term group="artifactKinds" value={a.kind} />
+                  </td>
                   <td>{a.owner || "—"}</td>
                   <td>
-                    <StatusChip status={a.status} />
+                    <StatusChip status={a.status} group="statuses" />
                   </td>
                   <td>{a.progress}%</td>
                 </tr>

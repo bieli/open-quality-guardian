@@ -1,5 +1,9 @@
+export type ScoreComponent = "coverage" | "progress" | "test_pass_rate" | "gap_health";
+
 export type Quality = {
   score: number;
+  /** The four 0..100 parts the score weighs (weights: FACTS.score_weights). */
+  components: Record<ScoreComponent, number>;
   coverage: number;
   progress: number;
   requirements: number;
@@ -56,6 +60,9 @@ export type VNode = {
   coverage: number;
   progress: number;
   verified: number;
+  /** Artifacts with status failed: any one fails the station. */
+  failed: number;
+  /** Findings of any severity on the station's artifacts (not only severity "gap"). */
   gaps: number;
   status: string;
 };

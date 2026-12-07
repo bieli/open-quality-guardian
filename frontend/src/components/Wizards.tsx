@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import type { Artifact } from "../types";
 import { Btn, DOMAINS, Field, LINK_TYPES, Modal, STATUSES, V_NODES } from "./ui";
+import { LinkTypeHint } from "./Explain";
 import { useProjectConfig } from "../ConfigContext";
 import { MultiSearchableSelect, SearchableSelect } from "./SearchableSelect";
 import { ImpactPanel } from "./ImpactPanel";
@@ -625,6 +626,11 @@ export function LinkWizard({ projectId, onClose }: { projectId: string; onClose:
             allowEmpty={false}
           />
         </Field>
+        <LinkTypeHint
+          type={form.link_type}
+          from={[(arts.data || []).find((a) => a.id === form.source_id)]}
+          to={(arts.data || []).find((a) => a.id === form.target_id)}
+        />
         {mut.error && <p className="error">{(mut.error as Error).message}</p>}
       </div>
     </Modal>

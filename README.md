@@ -30,7 +30,7 @@ Name the software and hardware that will actually be built, including CAD and el
 ### V - Verification
 Close the V: a test, a station, a verdict, linked back to what it proves. Drafts can be **generated from the functional diagram**, not only typed by hand.
 
-> **New to these ideas?** [docs/concepts.md](docs/concepts.md) explains every concept in plain language — viewpoints, artifact kinds, link types, statuses, findings, the quality score, V-model status, configurations and test generation — and, for each one, **what it changes** in the app and the mistake people make most often. Some of them have consequences you would not guess: a `traces` link proves nothing, a draft test linked with `verifies` already counts as evidence, and generating tests lowers the score at first.
+> **New to these ideas?** [docs/concepts.md](docs/concepts.md) — also in the app under **Concepts & rules** — explains every concept in plain language — viewpoints, artifact kinds, link types, statuses, findings, the quality score, V-model status, configurations and test generation — and, for each one, **what it changes** in the app and the mistake people make most often. Some of them have consequences you would not guess: a `traces` link proves nothing, a draft test linked with `verifies` already counts as evidence, and generating tests lowers the score at first.
 
 ## What you get
 
@@ -43,6 +43,7 @@ Close the V: a test, a station, a verdict, linked back to what it proves. Drafts
 - **Quality cockpit & reports** — score, gaps, failed tests, owners, V-station health; findings for incomplete decisions and untested branches after generation.
 - **Configuration dictionary** — variants and named SKUs filter requirements, BOM and tests together (150% vs 100%), with quality scored per configuration.
 - **Searchable pickers & global search** — typeahead on wizards; Ctrl/⌘K project search.
+- **Explains itself** — “Why this score?” breaks the score into its weighted parts and says what one more verified requirement, passed test or closed gap is worth; each V-model station shows the check that decided its status; every finding says how to fix it; link pickers warn when a link will not count as verification evidence; hover any status, severity, kind or link type for its meaning.
 - **Quality report** — narrative, next actions (“close this gap”), Markdown export; works in 100% SKU mode.
 - **Scale helpers** — facet filters, pagination, bulk link/status, CSV requirement import, config rules, impact preview.
 

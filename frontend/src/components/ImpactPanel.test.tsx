@@ -10,7 +10,9 @@ describe("ImpactPanel", () => {
     renderWithProviders(<ImpactPanel projectId={PID} artifactId="r1" />);
     expect(screen.getByText("Loading impact…")).toBeInTheDocument();
     expect(await screen.findByText(/may affect 1 upstream, 1 downstream, 1 tests, 1 BOM lines/)).toBeInTheDocument();
-    expect(screen.getByText("· refines")).toBeInTheDocument();
+    const refines = screen.getByText("refines");
+    expect(refines.parentElement).toHaveTextContent("· refines");
+    expect(refines).toHaveAttribute("title", expect.stringMatching(/^refines: The target states the source in more detail/));
     expect(screen.getByText("STM32H7 MCU")).toBeInTheDocument();
   });
 

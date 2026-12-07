@@ -44,7 +44,8 @@ function art(id: string, identifier: string, fields: Partial<Artifact> = {}): Ar
 }
 
 const quality: Quality = {
-  score: 62,
+  score: 49, // = (50*35 + 41.5*25 + 33.3*25 + 88*15) / 100, rounded
+  components: { coverage: 50, progress: 41.5, test_pass_rate: 33.3, gap_health: 88 },
   coverage: 50,
   progress: 41.5,
   requirements: 2,
@@ -70,8 +71,15 @@ function side(key: string) {
   return "design";
 }
 
+/** The backend's station rules (quality.py v_model_enriched), so fixture statuses agree with their numbers. */
+function stationStatus(n: Omit<VNode, "status">): string {
+  if (n.failed || n.gaps >= 3) return "failed";
+  if (n.coverage >= 80 && n.progress >= 80) return "verified";
+  return n.progress >= 40 ? "in_progress" : "draft";
+}
+
 function buildVModel(): VNode[] {
-  return V_NODES.map(([key, name], i) => ({
+  return V_NODES.map(([key, name], i) => withStatus({
     id: `vn-${key}`,
     key,
     name,
@@ -84,10 +92,12 @@ function buildVModel(): VNode[] {
     coverage: (i * 7) % 100,
     progress: (i * 11) % 100,
     verified: i % 2,
+    failed: i % 5 === 3 ? 1 : 0,
     gaps: i % 4,
-    status: ["draft", "in_progress", "verified", "failed"][i % 4],
   }));
 }
+
+const withStatus = (n: Omit<VNode, "status">): VNode => ({ ...n, status: stationStatus(n) });
 
 export function buildDb() {
   const project: Project = {
@@ -201,7 +211,7 @@ export function buildDb() {
       { identifier: "CF-1", title: "Avoid collisions", missing: ["requirement refinement", "validation"] },
       { identifier: "F-NAV", title: "Navigate", missing: ["implementation"] },
     ],
-    narrative: "AuroraVac currently scores 62/100 on integrated quality.",
+    narrative: "AuroraVac currently scores 49/100 on integrated quality.",
   };
 
   const compare: ConfigCompare = {

@@ -7,29 +7,15 @@ import { Btn } from "../components/ui";
 import type { Diagram, DiagramAnalysis, DiagramGenerateResult, DiagramVerifyMode } from "../types";
 import { WorkflowStudio } from "../workflow/WorkflowStudio";
 import { useProjectConfig } from "../ConfigContext";
+import { GROUPS, concept } from "../concepts";
 
-const MODES: { id: DiagramVerifyMode; title: string; hint: string }[] = [
-  {
-    id: "graph",
-    title: "Full graph",
-    hint: "Happy path, every node, and every control-flow edge.",
-  },
-  {
-    id: "branches",
-    title: "Branches",
-    hint: "Reach each decision and take every labelled outgoing branch.",
-  },
-  {
-    id: "conditions",
-    title: "Conditions",
-    hint: "TRUE/FALSE for atomic conditions plus corner-case boundaries.",
-  },
-  {
-    id: "steps",
-    title: "Selected steps",
-    hint: "One verification draft per selected action / decision / sync.",
-  },
-];
+// Titles and hints come from the concept registry, so the panel and docs/concepts.md say the same thing.
+const MODES = (["graph", "branches", "conditions", "steps"] as DiagramVerifyMode[]).map((id) => {
+  const c = concept("generationModes", id)!;
+  return { id, title: c.label, hint: c.summary };
+});
+const REGENERATION = GROUPS.find((g) => g.id === "generationModes")!.intro;
+const PASS_RATE_DIP = concept("score", "test_pass_rate")!.pitfall;
 
 export function DiagramVerifyPanel({
   projectId,
@@ -103,8 +89,10 @@ export function DiagramVerifyPanel({
           <div className="eyebrow">Verification from diagram</div>
           <h2 style={{ margin: "4px 0 6px", fontSize: 22 }}>Generate test cases</h2>
           <p className="muted small" style={{ margin: 0 }}>
-            Derive draft verification obligations from the control-flow graph. Regenerating updates previous
-            generator drafts only — verified and failed tests are left alone.
+            {REGENERATION}
+          </p>
+          <p className="small" style={{ margin: "6px 0 0" }}>
+            <strong>Expect the score to dip:</strong> {PASS_RATE_DIP}
           </p>
         </div>
         <div className="btn-row">

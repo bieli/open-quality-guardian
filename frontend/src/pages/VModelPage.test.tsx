@@ -12,8 +12,8 @@ describe("VModelPage", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "System Architecture" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /% progress/ })).toHaveLength(18);
     const arch = station("System Architecture");
-    expect(arch).toHaveClass("vnode", "draft", "integration", "active");
-    expect(arch).toHaveTextContent("44% progress28% verified0 gaps");
+    expect(arch).toHaveClass("vnode", "in_progress", "integration", "active");
+    expect(arch).toHaveTextContent("44% progress28% verified0 findings");
     expect(station("Software Requirements")).not.toHaveClass("integration");
     expect(screen.getByRole("row", { name: /F-NAV Navigate function Arch/ })).toBeInTheDocument();
     expect(screen.getByRole("row", { name: /L-SENSE Sense block logical_block —/ })).toBeInTheDocument();

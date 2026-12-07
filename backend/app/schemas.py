@@ -223,7 +223,8 @@ class VModelNodeOut(OrmModel):
     coverage: float = 0
     progress: float = 0
     verified: int = 0
-    gaps: int = 0
+    failed: int = 0
+    gaps: int = 0  # findings of any severity, not only severity "gap"
     status: str = "draft"
 
 
@@ -252,6 +253,7 @@ class FindingOut(OrmModel):
 
 class QualitySummary(BaseModel):
     score: int
+    components: dict[str, float] = {}  # coverage, progress, test_pass_rate, gap_health: 0..100 each
     coverage: float
     progress: float
     requirements: int

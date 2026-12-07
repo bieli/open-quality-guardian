@@ -7,6 +7,8 @@ import { QueryState } from "../components/QueryState";
 import { Btn } from "../components/ui";
 import { ArtifactEditor, LinkWizard, VerificationWizard } from "../components/Wizards";
 import { useProjectConfig } from "../ConfigContext";
+import { FindingHelp, ScoreExplainer } from "../components/Explain";
+import { FACTS } from "../concepts";
 import type { Artifact, Finding } from "../types";
 
 type GapAction = {
@@ -34,6 +36,8 @@ export function classifyFinding(f: Finding): GapAction {
   }
   return { finding: f, action: "view", label: "Inspect artifact" };
 }
+
+const w = FACTS.score_weights as Record<string, number>;
 
 export function ReportPage() {
   const { id } = useParams();
@@ -100,6 +104,7 @@ export function ReportPage() {
             Export Markdown
           </Btn>
           <QualityRing value={r?.quality.score || 0} />
+          <ScoreExplainer quality={r?.quality} />
         </div>
       </div>
 
@@ -108,7 +113,9 @@ export function ReportPage() {
           <div className="eyebrow">How to read this report</div>
           <ol className="howto">
             <li>
-              <strong>Score</strong> blends requirement coverage, progress, test pass rate and open gaps.
+              <strong>Score</strong> blends requirement coverage ({w.coverage}%), average progress ({w.progress}%), test
+              pass rate ({w.test_pass_rate}%) and open gaps ({w.gap_health}%). Use <em>Why</em> next to the score to see
+              each part.
             </li>
             <li>
               <strong>Missing links</strong> are RFLP gaps — a requirement without allocation or verification.
@@ -135,8 +142,9 @@ export function ReportPage() {
               <div key={a.finding.id} className={`find ${a.finding.severity}`}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start" }}>
                   <div>
-                    <StatusChip status={a.finding.severity} /> {a.finding.title}
+                    <StatusChip status={a.finding.severity} group="severities" /> {a.finding.title}
                     <div className="small muted">{a.finding.detail}</div>
+                    <FindingHelp rule={a.finding.rule} />
                   </div>
                   <Btn kind="ghost" onClick={() => openAction(a)}>
                     {a.label}
@@ -172,7 +180,8 @@ export function ReportPage() {
             <div className="find-list">
               {(r?.findings || []).map((f) => (
                 <div key={f.id} className={`find ${f.severity}`}>
-                  <StatusChip status={f.severity} /> {f.title}
+                  <StatusChip status={f.severity} group="severities" /> {f.title}
+                  <FindingHelp rule={f.rule} />
                 </div>
               ))}
               {!r?.findings?.length && <p className="muted small">No findings.</p>}

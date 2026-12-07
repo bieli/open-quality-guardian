@@ -6,6 +6,8 @@ import { api } from "../api";
 import { QualityRing, StatusChip } from "../components/Bits";
 import { FacetBar, QueryState } from "../components/QueryState";
 import { Btn } from "../components/ui";
+import { ScoreExplainer } from "../components/Explain";
+import { concept } from "../concepts";
 import { useProjectConfig } from "../ConfigContext";
 
 export function Overview() {
@@ -70,6 +72,7 @@ export function Overview() {
             <Btn>Compose & verify</Btn>
           </Link>
           <QualityRing value={q?.score || 0} />
+          <ScoreExplainer quality={q} />
         </div>
       </div>
 
@@ -147,7 +150,7 @@ export function Overview() {
                   <option value="all">All</option>
                   {["R", "F", "L", "P", "T", "A"].map((v) => (
                     <option key={v} value={v}>
-                      {v}
+                      {v} — {concept("viewpoints", v)!.label}
                     </option>
                   ))}
                 </select>
@@ -156,7 +159,7 @@ export function Overview() {
             <div className="find-list" style={{ marginTop: 10, maxHeight: 280, overflow: "auto" }}>
               {filteredFindings.slice(0, 12).map((f) => (
                 <div key={f.id} className={`find ${f.severity}`}>
-                  <StatusChip status={f.severity} /> {f.title}
+                  <StatusChip status={f.severity} group="severities" /> {f.title}
                   <div className="small muted">{f.detail}</div>
                 </div>
               ))}
@@ -178,7 +181,7 @@ export function Overview() {
                   <th>Domain</th>
                   <th>Progress</th>
                   <th>Coverage</th>
-                  <th>Gaps</th>
+                  <th title="Findings of any severity on the station's artifacts">Findings</th>
                 </tr>
               </thead>
               <tbody>

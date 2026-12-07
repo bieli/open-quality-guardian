@@ -113,6 +113,8 @@ def test_score_breakdown_by_viewpoint_and_domain(db, project, mk):
     }
     assert (q["tests"], q["tests_passed"]) == (2, 1)
     assert q["progress"] == pytest.approx(46.7)
+    # The components are what the score weighs; the UI explains the score from them.
+    assert q["components"] == {"coverage": 0.0, "progress": 46.7, "test_pass_rate": 50.0, "gap_health": 100}
 
 
 def test_open_gaps_and_critical_lower_the_score(db, project, mk):
@@ -168,7 +170,7 @@ def test_v_model_station_statuses(db, project, mk, stations):
     db.flush()
 
     rows = _by_key(v_model_enriched(db, project.id))
-    assert rows["system_req"]["status"] == "failed"
+    assert (rows["system_req"]["status"], rows["system_req"]["failed"]) == ("failed", 1)
     sv = rows["system_verification"]
     assert (sv["status"], sv["coverage"], sv["progress"], sv["verified"], sv["artifact_count"]) == ("verified", 100.0, 100.0, 1, 1)
     assert rows["sw_req"]["status"] == "in_progress"

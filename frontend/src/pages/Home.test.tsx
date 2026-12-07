@@ -10,7 +10,7 @@ describe("Home", () => {
     const aurora = (await screen.findByRole("heading", { name: "AuroraVac" })).closest("a")!;
     expect(aurora).toHaveAttribute("href", "/projects/p1");
     expect(within(aurora).getByText("gap")).toBeInTheDocument();
-    expect(within(aurora).getByText("62")).toBeInTheDocument();
+    expect(within(aurora).getByText("49")).toBeInTheDocument();
     const lawn = screen.getByRole("heading", { name: "LawnBot" }).closest("a")!;
     expect(within(lawn).getByText("verified")).toBeInTheDocument();
     expect(within(lawn).getByText("0")).toBeInTheDocument();

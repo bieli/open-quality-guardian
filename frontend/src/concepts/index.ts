@@ -14,6 +14,8 @@ export type Concept = {
   pitfall?: string;
   /** The equivalent in tools people already know. */
   like?: string;
+  /** For findings: what to do about it. */
+  fix?: string;
 };
 
 export type ConceptGroup = {
@@ -44,6 +46,7 @@ function filled(c: Concept): Concept {
     affects: c.affects?.map((a) => fill(a)),
     pitfall: c.pitfall && fill(c.pitfall),
     like: c.like && fill(c.like),
+    fix: c.fix && fill(c.fix),
   };
 }
 
@@ -64,3 +67,13 @@ export function concept(groupId: string, key: string): Concept | undefined {
   const entries = BY_GROUP.get(groupId)?.entries;
   return entries && Object.hasOwn(entries, key) ? entries[key] : undefined;
 }
+
+/** One line for a native tooltip: "Label: summary. Watch out: pitfall". */
+export function tooltipText(c: Concept): string {
+  return c.pitfall ? `${c.label}: ${c.summary} Watch out: ${c.pitfall}` : `${c.label}: ${c.summary}`;
+}
+
+/** Fact lists the UI applies, checked against the backend by `make check-concepts`. */
+export const TEST_KINDS = new Set(FACTS.test_kinds as string[]);
+export const REQUIREMENT_KINDS = new Set(FACTS.requirement_kinds as string[]);
+export const EVIDENCE_LINKS = new Set(FACTS.evidence_links as string[]);

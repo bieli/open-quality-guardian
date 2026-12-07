@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
+import { Term } from "./Explain";
 
 export function ImpactPanel({ projectId, artifactId }: { projectId: string; artifactId: string }) {
   const q = useQuery({
@@ -50,7 +51,12 @@ function ImpactCol({
       {rows.slice(0, 8).map((r) => (
         <div key={r.id} className="small">
           <span className="mono">{r.identifier}</span> {r.title}
-          {r.link_type ? <span className="muted"> · {r.link_type}</span> : null}
+          {r.link_type ? (
+            <span className="muted">
+              {" · "}
+              <Term group="linkTypes" value={r.link_type} />
+            </span>
+          ) : null}
         </div>
       ))}
     </div>

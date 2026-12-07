@@ -32,7 +32,7 @@ const action = (label: string) => screen.getAllByRole("button", { name: label })
 describe("ReportPage", () => {
   it("renders the narrative, generated time, missing links and findings", async () => {
     open();
-    expect(await screen.findByText("AuroraVac currently scores 62/100 on integrated quality.")).toBeInTheDocument();
+    expect(await screen.findByText("AuroraVac currently scores 49/100 on integrated quality.")).toBeInTheDocument();
     expect(screen.getByText(/Scoped to Pro LiDAR/)).toBeInTheDocument();
     expect(screen.getByText(/^Generated /)).toHaveTextContent(new Date("2026-02-03T04:05:06Z").toLocaleString());
     expect(screen.getByRole("row", { name: /CF-1 Avoid collisions requirement refinement, validation/ })).toBeInTheDocument();

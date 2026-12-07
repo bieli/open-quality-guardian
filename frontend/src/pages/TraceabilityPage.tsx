@@ -8,6 +8,7 @@ import { Btn, Field, LINK_TYPES } from "../components/ui";
 import { MultiSearchableSelect, SearchableSelect } from "../components/SearchableSelect";
 import { useProjectConfig } from "../ConfigContext";
 import type { Artifact } from "../types";
+import { LinkTypeHint, Term } from "../components/Explain";
 
 const PAGE = 40;
 
@@ -128,7 +129,9 @@ export function TraceabilityPage() {
                 <td>
                   <span className="mono">{l.source_identifier}</span> {l.source_title}
                 </td>
-                <td>{l.link_type}</td>
+                <td>
+                  <Term group="linkTypes" value={l.link_type} />
+                </td>
                 <td>
                   <span className="mono">{l.target_identifier}</span> {l.target_title}
                 </td>
@@ -209,6 +212,11 @@ function BulkLinkModal({
           <Field label="Target" group>
             <SearchableSelect options={artifacts} value={target} onChange={setTarget} allowEmpty={false} emptyLabel="— choose —" />
           </Field>
+          <LinkTypeHint
+            type={linkType}
+            from={sources.map((s) => artifacts.find((a) => a.id === s))}
+            to={artifacts.find((a) => a.id === target)}
+          />
           {mut.error && <p className="error">{(mut.error as Error).message}</p>}
         </div>
         <div className="modal-actions">

@@ -5,6 +5,7 @@ import { api } from "../api";
 import { formatEffectivity, useProjectConfig } from "../ConfigContext";
 import { QualityRing } from "../components/Bits";
 import { Btn, Field } from "../components/ui";
+import { concept } from "../concepts";
 import type { Artifact, BomItem, ConfigCompare, ConfigRule, ProductConfiguration, Variant } from "../types";
 
 /** The first failure among a card's mutations, e.g. a 409 for a duplicate key. */
@@ -420,6 +421,9 @@ function NamedConfigsCard({
       <h2 className="serif" style={{ marginTop: 8, fontSize: 24 }}>
         Named SKUs
       </h2>
+      <p className="small muted">
+        {concept("configuration", "named_configuration")!.pitfall} {concept("configuration", "effectivity")!.pitfall}
+      </p>
       {configs.map((c) => (
         <div key={c.id} className="tree-item" style={{ cursor: "default" }}>
           <div className="id">{c.key}</div>

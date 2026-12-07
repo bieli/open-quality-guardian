@@ -136,7 +136,7 @@ function StructureTree({
             <div className="id">{row.identifier}</div>
             <strong>{row.title}</strong>
             <div className="small muted" style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4 }}>
-              <StatusChip status={row.status} /> {formatEffectivity(row.effectivity)}
+              <StatusChip status={row.status} group="statuses" /> {formatEffectivity(row.effectivity)}
             </div>
           </button>
           <div style={{ marginLeft: 14 }}>
@@ -200,7 +200,7 @@ function ArtifactInspector({ artifact, onEdit }: { artifact: Artifact; onEdit: (
       )}
       {(kind === "hw_component" || kind === "sw_component") && (
         <p className="small">
-          <StatusChip status={artifact.status} /> {artifact.owner || "unassigned"} · {artifact.progress}% ·{" "}
+          <StatusChip status={artifact.status} group="statuses" /> {artifact.owner || "unassigned"} · {artifact.progress}% ·{" "}
           {formatEffectivity(artifact.effectivity)}
         </p>
       )}

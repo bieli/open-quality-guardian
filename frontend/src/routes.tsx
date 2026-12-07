@@ -11,6 +11,7 @@ import { ArtifactsPage } from "./pages/ArtifactsPage";
 import { TestsPage } from "./pages/TestsPage";
 import { ConfigurationsPage } from "./pages/ConfigurationsPage";
 import { ReportPage } from "./pages/ReportPage";
+import { ConceptsPage } from "./pages/ConceptsPage";
 
 export function RoutesApp() {
   return (
@@ -27,6 +28,7 @@ export function RoutesApp() {
         <Route path="tests" element={<TestsPage />} />
         <Route path="configurations" element={<ConfigurationsPage />} />
         <Route path="report" element={<ReportPage />} />
+        <Route path="concepts" element={<ConceptsPage />} />
       </Route>
     </Routes>
   );

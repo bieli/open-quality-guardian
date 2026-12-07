@@ -36,7 +36,7 @@ function Tree({
           <div className="id">{row.identifier}</div>
           <strong>{row.title}</strong>
           <div className="small muted" style={{ marginTop: 4, display: "flex", gap: 8, alignItems: "center" }}>
-            <StatusChip status={row.status} /> {row.owner || "unassigned"} · {row.progress}%
+            <StatusChip status={row.status} group="statuses" /> {row.owner || "unassigned"} · {row.progress}%
             {row.effectivity && Object.keys(row.effectivity).length ? ` · ${formatEffectivity(row.effectivity)}` : ""}
           </div>
           <div onClick={(e) => e.stopPropagation()}>

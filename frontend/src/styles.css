@@ -444,3 +444,33 @@ button, .btn { cursor: pointer; }
   .workflow-studio { grid-template-columns: 1fr; height: auto; }
   .wf-canvas { height: 560px; }
 }
+
+/* --- explanations from the concept registry (components/Explain.tsx, pages/ConceptsPage.tsx) --- */
+.term { border-bottom: 1px dotted var(--faint); cursor: help; }
+.chip[title] { cursor: help; }
+.explainer { position: relative; }
+.explain-panel {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; width: min(460px, 90vw);
+  box-shadow: var(--shadow);
+}
+.explain-panel table { width: 100%; }
+.explain-panel tfoot td { border-top: 1px solid var(--line); font-weight: 600; }
+.explain-panel ul { margin: 6px 0 10px; padding-left: 18px; line-height: 1.5; }
+.station-why { margin-top: 8px; }
+.station-why .checks { margin: 6px 0 0; padding-left: 0; list-style: none; line-height: 1.6; color: var(--muted); }
+.station-why .checks .met { color: var(--ink); }
+.station-why .checks .decides { color: var(--ink); font-weight: 600; }
+.finding-help { margin-top: 4px; }
+.finding-help summary { cursor: pointer; color: var(--muted); }
+.finding-help p { margin: 4px 0; }
+.link-hint { grid-column: 1 / -1; }
+.link-hint p { margin: 0 0 6px; }
+.concepts-toc { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.concept-list { margin: 0; }
+.concept { padding: 10px 0; border-top: 1px solid var(--line); scroll-margin-top: 16px; }
+.concept dt { font-weight: 600; }
+.concept dd { margin: 4px 0 0; }
+.concept dd p { margin: 0 0 4px; }
+.concept ul { margin: 4px 0 0; padding-left: 18px; line-height: 1.55; }
+.concept .pitfall { color: var(--crimson-deep); }
+.concepts section { scroll-margin-top: 16px; }

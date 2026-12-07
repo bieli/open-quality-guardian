@@ -155,7 +155,7 @@ export function TestsPage() {
                       ))}
                     </select>
                     <div style={{ marginTop: 6 }}>
-                      <StatusChip status={t.status} />
+                      <StatusChip status={t.status} group="statuses" />
                     </div>
                   </td>
                 </tr>

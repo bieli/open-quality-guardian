@@ -370,48 +370,56 @@ A need, feature, requirement, function or logical block is missing a link the V-
 - **Changes:** Needs and features need an outgoing link and a verifies/validates link; requirements need an outgoing link and a verifies/validates link; functions and logical blocks need an outgoing link.
 - **Changes:** Severity gap. An artifact with children is not checked: its children are.
 - **Watch out:** Direction matters: a link from a requirement to a function gives the requirement its allocation, but a link drawn from the function to the requirement does not.
+- **How to fix:** Add the missing link from this artifact: refines, allocates or implements toward the next level down, and a verifies or validates link from a test.
 
 ### No owner · `ownership`
 
 A need, feature or requirement has nobody responsible for it.
 
 - **Changes:** Severity warning. Other kinds are not checked.
+- **How to fix:** Set the Owner field on the artifact.
 
 ### Failed verification · `verification.failed`
 
 An artifact has status failed.
 
 - **Changes:** Severity critical. The detail shows the artifact's description, if it has one.
+- **How to fix:** Fix the product or the test, run it again and record the new verdict.
 
 ### Schematic parts not on the BOM · `bom.schematic`
 
 Components in a KiCad schematic are missing from the BOM (matched by part number or name).
 
 - **Changes:** Severity warning. Lists up to 8 parts, in schematic order. Only checked once the BOM has at least one line.
+- **How to fix:** Add the listed parts to the BOM, or correct their values in the schematic so they match a BOM part number or name.
 
 ### Unreachable step · `diagram.unreachable`
 
 A step in a function's diagram cannot be reached from the start.
 
 - **Changes:** Severity warning.
+- **How to fix:** Connect the step to the flow, or delete it.
 
 ### Step cannot reach an end · `diagram.no_end`
 
 From this step there is no path to an end node.
 
 - **Changes:** Severity info.
+- **How to fix:** Add a path from this step to an End node.
 
 ### Incomplete decision · `diagram.decision_incomplete`
 
 A decision has fewer than two outgoing branches.
 
 - **Changes:** Severity gap.
+- **How to fix:** Give the decision at least two outgoing branches.
 
 ### Unlabelled branch · `diagram.unlabeled_branch`
 
 A decision branch has no label, so its generated test will have a placeholder name.
 
 - **Changes:** Severity warning.
+- **How to fix:** Label every outgoing branch of the decision (for example yes / else) in the diagram studio.
 
 ### Untested branch · `diagram.branch.untested`
 
@@ -420,6 +428,7 @@ A decision branch has no active generated test.
 - **Changes:** Severity gap.
 - **Changes:** Only reported after tests have been generated once for this diagram, so the first generation can add gaps.
 - **Watch out:** Deleting generated tests does not hide this: once a diagram has been generated, its untested branches stay reported.
+- **How to fix:** Generate tests in Branches or Conditions mode, or take the retired test for this branch out of blocked.
 
 ## The quality score
 

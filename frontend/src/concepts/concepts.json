@@ -9,7 +9,10 @@
     "station_verified_progress": 80,
     "station_in_progress": 40,
     "bom_unmatched_shown": 8,
-    "protected_statuses": ["verified", "failed"]
+    "protected_statuses": ["verified", "failed"],
+    "requirement_kinds": ["stakeholder_need", "customer_feature", "requirement"],
+    "test_kinds": ["test_spec", "test_case"],
+    "evidence_links": ["verifies", "validates"]
   },
   "groups": [
     {
@@ -288,6 +291,7 @@
         "traceability.coverage": {
           "label": "Missing trace links",
           "summary": "A need, feature, requirement, function or logical block is missing a link the V-model expects.",
+          "fix": "Add the missing link from this artifact: refines, allocates or implements toward the next level down, and a verifies or validates link from a test.",
           "affects": [
             "Needs and features need an outgoing link and a verifies/validates link; requirements need an outgoing link and a verifies/validates link; functions and logical blocks need an outgoing link.",
             "Severity gap. An artifact with children is not checked: its children are."
@@ -297,41 +301,49 @@
         "ownership": {
           "label": "No owner",
           "summary": "A need, feature or requirement has nobody responsible for it.",
+          "fix": "Set the Owner field on the artifact.",
           "affects": ["Severity warning. Other kinds are not checked."]
         },
         "verification.failed": {
           "label": "Failed verification",
           "summary": "An artifact has status failed.",
+          "fix": "Fix the product or the test, run it again and record the new verdict.",
           "affects": ["Severity critical. The detail shows the artifact's description, if it has one."]
         },
         "bom.schematic": {
           "label": "Schematic parts not on the BOM",
           "summary": "Components in a KiCad schematic are missing from the BOM (matched by part number or name).",
+          "fix": "Add the listed parts to the BOM, or correct their values in the schematic so they match a BOM part number or name.",
           "affects": ["Severity warning. Lists up to {{bom_unmatched_shown}} parts, in schematic order. Only checked once the BOM has at least one line."]
         },
         "diagram.unreachable": {
           "label": "Unreachable step",
           "summary": "A step in a function's diagram cannot be reached from the start.",
+          "fix": "Connect the step to the flow, or delete it.",
           "affects": ["Severity warning."]
         },
         "diagram.no_end": {
           "label": "Step cannot reach an end",
           "summary": "From this step there is no path to an end node.",
+          "fix": "Add a path from this step to an End node.",
           "affects": ["Severity info."]
         },
         "diagram.decision_incomplete": {
           "label": "Incomplete decision",
           "summary": "A decision has fewer than two outgoing branches.",
+          "fix": "Give the decision at least two outgoing branches.",
           "affects": ["Severity gap."]
         },
         "diagram.unlabeled_branch": {
           "label": "Unlabelled branch",
           "summary": "A decision branch has no label, so its generated test will have a placeholder name.",
+          "fix": "Label every outgoing branch of the decision (for example yes / else) in the diagram studio.",
           "affects": ["Severity warning."]
         },
         "diagram.branch.untested": {
           "label": "Untested branch",
           "summary": "A decision branch has no active generated test.",
+          "fix": "Generate tests in Branches or Conditions mode, or take the retired test for this branch out of blocked.",
           "affects": [
             "Severity gap.",
             "Only reported after tests have been generated once for this diagram, so the first generation can add gaps."

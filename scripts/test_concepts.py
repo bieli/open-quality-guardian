@@ -58,6 +58,14 @@ class RegistryMatchesCode(unittest.TestCase):
         self.reg["facts"]["protected_statuses"] = ["verified"]
         self.assertProblem("facts: 'protected_statuses'")
 
+    def test_findings_need_a_fix(self):
+        del group(self.reg, "findingRules")["entries"]["ownership"]["fix"]
+        self.assertProblem("ownership: findings need a 'fix'")
+
+    def test_kind_sets_follow_the_code(self):
+        self.reg["facts"]["test_kinds"] = ["test_case"]
+        self.assertProblem("facts: 'test_kinds'")
+
     def test_facts_must_all_be_checked(self):
         self.reg["facts"]["made_up"] = 1
         self.assertProblem("'made_up' is not checked")

@@ -27,7 +27,7 @@ MODELS = ROOT / "backend/app/models.py"
 QUALITY = ROOT / "backend/app/services/quality.py"
 DIAGRAM = ROOT / "backend/app/services/diagram_verify.py"
 
-ENTRY_FIELDS = {"label", "summary", "affects", "pitfall", "like"}
+ENTRY_FIELDS = {"label", "summary", "affects", "pitfall", "like", "fix"}
 PLACEHOLDER = re.compile(r"\{\{\s*([\w.]+)\s*\}\}")
 
 
@@ -95,9 +95,13 @@ def station_statuses() -> list[str]:
 
 def code_facts(all_enums: dict[str, dict[str, str]]) -> dict[str, object]:
     q = {k: ast.literal_eval(v) for k, v in module_constants(QUALITY).items() if k.isupper() and _literal(v)}
-    protected = module_constants(DIAGRAM)["PROTECTED_STATUSES"]
-    members = {e.attr for e in protected.elts}  # {LifecycleStatus.VERIFIED, ...}
-    status_order = all_enums["LifecycleStatus"]
+    qc = module_constants(QUALITY)
+
+    def members(node: ast.expr, enum: str) -> list[str]:
+        """A set literal of enum members ({LifecycleStatus.VERIFIED, ...}) as values, in the enum's order."""
+        names = {e.attr for e in node.elts}  # type: ignore[attr-defined]
+        return [value for name, value in all_enums[enum].items() if name in names]
+
     return {
         "score_weights": q["SCORE_WEIGHTS"],
         "gap_penalty": q["GAP_PENALTY"],
@@ -107,7 +111,10 @@ def code_facts(all_enums: dict[str, dict[str, str]]) -> dict[str, object]:
         "station_verified_progress": q["STATION_VERIFIED_PROGRESS"],
         "station_in_progress": q["STATION_IN_PROGRESS"],
         "bom_unmatched_shown": q["BOM_UNMATCHED_SHOWN"],
-        "protected_statuses": [value for name, value in status_order.items() if name in members],
+        "protected_statuses": members(module_constants(DIAGRAM)["PROTECTED_STATUSES"], "LifecycleStatus"),
+        "requirement_kinds": members(qc["REQUIREMENT_KINDS"], "ArtifactKind"),
+        "test_kinds": members(qc["TEST_KINDS"], "ArtifactKind"),
+        "evidence_links": members(qc["EVIDENCE_LINKS"], "LinkType"),
     }
 
 
@@ -172,6 +179,8 @@ def render(reg: dict) -> str:
             items = [f"- **Changes:** {fill(a, facts)}" for a in e.get("affects", [])]
             if e.get("pitfall"):
                 items.append(f"- **Watch out:** {fill(e['pitfall'], facts)}")
+            if e.get("fix"):
+                items.append(f"- **How to fix:** {fill(e['fix'], facts)}")
             if e.get("like"):
                 items.append(f"- **Like:** {fill(e['like'], facts)}")
             if items:
@@ -228,6 +237,8 @@ def problems(reg: dict) -> list[str]:
                     errs.append(f"{where} / {k}: '{field}' is missing or empty")
             if set(e) - ENTRY_FIELDS:
                 errs.append(f"{where} / {k}: unknown fields {sorted(set(e) - ENTRY_FIELDS)}")
+            if g.get("source") == "rules" and not (isinstance(e.get("fix"), str) and e["fix"].strip()):
+                errs.append(f"{where} / {k}: findings need a 'fix'")
             if not isinstance(e.get("affects", []), list):
                 errs.append(f"{where} / {k}: 'affects' must be a list")
 
@@ -244,7 +255,7 @@ def _texts(reg: dict):
     for g in reg["groups"]:
         yield g.get("intro", "")
         for e in g.get("entries", {}).values():
-            yield from (e.get("label", ""), e.get("summary", ""), e.get("pitfall", ""), e.get("like", ""))
+            yield from (e.get(f, "") for f in ("label", "summary", "pitfall", "like", "fix"))
             yield from e.get("affects", []) if isinstance(e.get("affects"), list) else []
 
 

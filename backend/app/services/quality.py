@@ -41,6 +41,7 @@ REQUIREMENT_KINDS = {
     ArtifactKind.CUSTOMER_FEATURE,
 }
 TEST_KINDS = {ArtifactKind.TEST_SPEC, ArtifactKind.TEST_CASE}
+EVIDENCE_LINKS = {LinkType.VERIFIES, LinkType.VALIDATES}  # the only link types that count as verification
 
 
 def _pct(part: int, whole: int) -> float:
@@ -52,7 +53,7 @@ def _proves(req: Artifact, link: TraceLink, by_id: dict[UUID, Artifact]) -> bool
 
     Both ends are in `by_id`: links are filtered to the artifacts in scope before this is called.
     """
-    if link.link_type not in {LinkType.VERIFIES, LinkType.VALIDATES}:
+    if link.link_type not in EVIDENCE_LINKS:
         return False
     other = by_id[link.source_id if link.target_id == req.id else link.target_id]
     return other.kind in TEST_KINDS or other.status in VERIFICATION_STATUSES
@@ -138,6 +139,7 @@ def compute_quality(
 
     return {
         "score": score,
+        "components": {k: round(v, 1) for k, v in components.items()},  # 0..100 each, see SCORE_WEIGHTS
         "coverage": coverage,
         "progress": round(avg_progress, 1),
         "requirements": len(reqs),
@@ -186,9 +188,10 @@ def v_model_enriched(
         group = grouped.get(node.key, [])
         gaps = sum(finding_by_artifact[a.id] for a in group)
         verified = sum(1 for a in group if a.status == LifecycleStatus.VERIFIED)
+        failed = sum(1 for a in group if a.status == LifecycleStatus.FAILED)
         progress = round(sum(a.progress for a in group) / len(group), 1) if group else 0
         coverage = _pct(verified, len(group))
-        if any(a.status == LifecycleStatus.FAILED for a in group) or gaps >= STATION_FAILED_FINDINGS:
+        if failed or gaps >= STATION_FAILED_FINDINGS:
             status = "failed"
         elif coverage >= STATION_VERIFIED_COVERAGE and progress >= STATION_VERIFIED_PROGRESS:
             status = "verified"
@@ -210,7 +213,8 @@ def v_model_enriched(
                 "coverage": coverage,
                 "progress": progress,
                 "verified": verified,
-                "gaps": gaps,
+                "failed": failed,
+                "gaps": gaps,  # findings of any severity on the station's artifacts
                 "status": status,
             }
         )
@@ -241,7 +245,7 @@ def missing_links(
         outgoing = [link for link in links if link.source_id == art.id]
         related = [link for link in links if link.source_id == art.id or link.target_id == art.id]
         has_down = bool(outgoing)
-        has_verify = any(link.link_type in {LinkType.VERIFIES, LinkType.VALIDATES} for link in related)
+        has_verify = any(link.link_type in EVIDENCE_LINKS for link in related)
         missing = []
         if art.kind in {ArtifactKind.STAKEHOLDER_NEED, ArtifactKind.CUSTOMER_FEATURE}:
             if not has_down:
