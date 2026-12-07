@@ -1,4 +1,4 @@
-.PHONY: dev down logs test test-backend test-backend-pg test-frontend mutate mutate-backend mutate-frontend
+.PHONY: dev down logs test test-backend test-backend-pg test-frontend check-concepts concepts mutate mutate-backend mutate-frontend
 
 dev:
 	docker compose up --build
@@ -10,7 +10,7 @@ logs:
 	docker compose logs -f
 
 # Run the same checks as CI, in throwaway containers (the source is mounted read-only).
-test: test-backend test-frontend
+test: test-backend test-frontend check-concepts
 
 # Backend unit/API tests with branch coverage (in-memory SQLite, no running stack needed).
 test-backend:
@@ -35,6 +35,16 @@ test-frontend:
 	docker run --rm -e HOME=/tmp -v "$(CURDIR)/frontend":/src:ro node:22-slim sh -c "mkdir /w && cd /src \
 		&& tar --exclude=node_modules --exclude=dist --exclude=coverage -cf - . | tar -xf - -C /w && cd /w \
 		&& npm ci --no-audit --no-fund --loglevel=error && npm run typecheck && npm run test:coverage && npm run build"
+
+# The concept registry (frontend/src/concepts/concepts.json) must match the backend's enums, rules and numbers,
+# and docs/concepts.md must be generated from it. After editing the registry, run `make concepts`.
+check-concepts:
+	docker run --rm -v "$(CURDIR)":/repo:ro -w /repo -e PYTHONDONTWRITEBYTECODE=1 python:3.12-slim \
+		sh -c "python -m unittest discover -q -s scripts -p 'test_*.py' && python scripts/concepts.py check"
+
+concepts:
+	docker run --rm --user "$$(id -u):$$(id -g)" -v "$(CURDIR)":/repo -w /repo -e PYTHONDONTWRITEBYTECODE=1 \
+		python:3.12-slim python scripts/concepts.py write
 
 # Mutation spot-check: mutate the core logic one change at a time and make sure some test fails each time.
 # Slow (minutes per module), so not part of `make test`. Fails if any mutant survives.

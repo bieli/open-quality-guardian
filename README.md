@@ -30,6 +30,8 @@ Name the software and hardware that will actually be built, including CAD and el
 ### V - Verification
 Close the V: a test, a station, a verdict, linked back to what it proves. Drafts can be **generated from the functional diagram**, not only typed by hand.
 
+> **New to these ideas?** [docs/concepts.md](docs/concepts.md) explains every concept in plain language — viewpoints, artifact kinds, link types, statuses, findings, the quality score, V-model status, configurations and test generation — and, for each one, **what it changes** in the app and the mistake people make most often. Some of them have consequences you would not guess: a `traces` link proves nothing, a draft test linked with `verifies` already counts as evidence, and generating tests lowers the score at first.
+
 ## What you get
 
 - **Systems engineering V-model** — stakeholder needs through software and hardware design, each station paired with verification or validation.
@@ -125,8 +127,12 @@ make test            # backend + frontend, in throwaway containers (same checks 
 make test-backend    # pytest + branch-coverage gate (in-memory SQLite, no stack needed)
 make test-backend-pg # the same backend suite against a throwaway PostgreSQL 16
 make test-frontend   # tsc typecheck + Vitest (Istanbul branch coverage) + production build
+make check-concepts  # the concept registry still matches the code (part of `make test`)
+make concepts        # regenerate docs/concepts.md after editing the registry
 make mutate          # mutation spot-check of the core logic (slow; not part of `make test`)
 ```
+
+**Concepts are documented from one source.** `frontend/src/concepts/concepts.json` describes every concept users meet; the app reads it (`src/concepts`) and `make concepts` renders it as [docs/concepts.md](docs/concepts.md). `make check-concepts` (and CI) fails when the backend gains an enum value, finding rule, generation mode or station status with no entry, when an entry describes something removed, or when a number in the prose (score weights, thresholds) no longer matches the code. Write numbers as `{{fact}}` placeholders rather than copying them.
 
 Coverage says a line ran; **mutation testing** says a test would notice if it were wrong. `make mutate` changes the core logic one small step at a time (flipped comparison, `and`↔`or`, negated condition, off-by-one constant) and fails if the tests still pass on any mutant. Backend: `backend/scripts/mutate.py` mutates `services/config.py`, `quality.py` and `diagram_verify.py` automatically (pick others with `make mutate-backend MUTATE_MODULES=app/services/quality.py MUTATE_TESTS=tests/test_quality.py`). Frontend: `frontend/scripts/mutate.mjs` runs a hand-picked list for `tree.ts` and `workflow/convert.ts`. A survivor means a missing test, or code that can never make a difference — remove it.
 
@@ -144,6 +150,6 @@ Frontend tests render the real routes against an in-memory fake backend: [MSW](h
 
 ## Domain (short)
 
-Every program is a **project**. Quality work items are **artifacts** (requirement, function, logical block, software/hardware component, test, CAD, KiCad, BOM, specification). **Trace links** (`satisfies`, `allocates`, `implements`, `verifies`, `validates`…) stitch the V. Quality rules emit **findings** when a requirement has no verification, a function has no allocation, a test failed, or schematic parts drift from the BOM.
+Every program is a **project**. Quality work items are **artifacts** (requirement, function, logical block, software/hardware component, test, CAD, KiCad, BOM, specification). **Trace links** (`satisfies`, `allocates`, `implements`, `verifies`, `validates`…) stitch the V. Quality rules emit **findings** when a requirement has no verification, a function has no allocation, a test failed, or schematic parts drift from the BOM. Every term is explained, with its consequences, in [docs/concepts.md](docs/concepts.md).
 
 The backend is built with Python (FastAPI), and the frontend with React. To run the development environment on Linux, use: `docker compose up --build`. The core of the platform is not "just another task tracker," but rather the quality of a complex product: ensuring that requirements have supporting evidence, functions have assigned resources, and that CAD/BOM/KiCad data and tests all remain aligned with the same underlying thread.

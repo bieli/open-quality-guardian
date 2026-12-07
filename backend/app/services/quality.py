@@ -23,7 +23,18 @@ from app.services.config import matched_artifact_ids, resolve_artifacts, resolve
 
 
 VERIFICATION_STATUSES = {LifecycleStatus.VERIFIED}
-FAIL_STATUSES = {LifecycleStatus.FAILED, LifecycleStatus.BLOCKED}
+
+# These numbers are explained to users in frontend/src/concepts/concepts.json ("facts");
+# `make check-concepts` fails when the two disagree.
+# Quality score: weighted sum of four 0..100 components, weights in percent (sum 100).
+SCORE_WEIGHTS = {"coverage": 35, "progress": 25, "test_pass_rate": 25, "gap_health": 15}
+GAP_PENALTY = 4  # points off the gap-health component per open gap or critical finding
+# V-model station status.
+STATION_FAILED_FINDINGS = 3  # findings of any severity on the station's artifacts
+STATION_VERIFIED_COVERAGE = 80  # % of the station's artifacts verified...
+STATION_VERIFIED_PROGRESS = 80  # ...and average progress, both needed for "verified"
+STATION_IN_PROGRESS = 40  # average progress for "in_progress"; below it is "draft"
+BOM_UNMATCHED_SHOWN = 8  # schematic parts listed in a bom.schematic finding
 REQUIREMENT_KINDS = {
     ArtifactKind.REQUIREMENT,
     ArtifactKind.STAKEHOLDER_NEED,
@@ -116,13 +127,14 @@ def compute_quality(
     open_gaps = sum(1 for f in findings if f.severity in {FindingSeverity.GAP, FindingSeverity.CRITICAL})
     critical = sum(1 for f in findings if f.severity == FindingSeverity.CRITICAL)
     test_pass_rate = _pct(len(tests_passed), len(tests))
-    # Weights sum to 1 and every component is 0..100, so the score is too.
-    score = round(
-        (coverage * 0.35)
-        + (avg_progress * 0.25)
-        + (test_pass_rate * 0.25)
-        + (max(0, 100 - open_gaps * 4) * 0.15)
-    )
+    # Weights sum to 100 and every component is 0..100, so the score is too.
+    components = {
+        "coverage": coverage,
+        "progress": avg_progress,
+        "test_pass_rate": test_pass_rate,
+        "gap_health": max(0, 100 - open_gaps * GAP_PENALTY),
+    }
+    score = round(sum(components[k] * w for k, w in SCORE_WEIGHTS.items()) / 100)
 
     return {
         "score": score,
@@ -176,11 +188,11 @@ def v_model_enriched(
         verified = sum(1 for a in group if a.status == LifecycleStatus.VERIFIED)
         progress = round(sum(a.progress for a in group) / len(group), 1) if group else 0
         coverage = _pct(verified, len(group))
-        if any(a.status == LifecycleStatus.FAILED for a in group) or gaps >= 3:
+        if any(a.status == LifecycleStatus.FAILED for a in group) or gaps >= STATION_FAILED_FINDINGS:
             status = "failed"
-        elif coverage >= 80 and progress >= 80:
+        elif coverage >= STATION_VERIFIED_COVERAGE and progress >= STATION_VERIFIED_PROGRESS:
             status = "verified"
-        elif progress >= 40:
+        elif progress >= STATION_IN_PROGRESS:
             status = "in_progress"
         else:
             status = "draft"
@@ -331,7 +343,7 @@ def collect_findings(
                 rule="bom.schematic",
                 severity=FindingSeverity.WARNING,
                 title="Schematic components not found on the BOM",
-                detail="Unmatched: " + ", ".join(unmatched[:8]),
+                detail="Unmatched: " + ", ".join(unmatched[:BOM_UNMATCHED_SHOWN]),
             )
 
     from app.services.diagram_verify import diagram_coverage_gaps
